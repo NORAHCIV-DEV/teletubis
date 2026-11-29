@@ -33,6 +33,14 @@ def test_train_persists_and_predicts(tmp_path):
     assert segment["segmento"]
 
 
+def test_train_does_not_require_target_labels(tmp_path):
+    dataset = tmp_path / "without-label.csv"
+    sample().drop(columns=["deslizamiento_ocurrido", "indice_riesgo_deslizamiento"]).to_csv(dataset, index=False)
+    metadata = train(dataset, tmp_path / "unsupervised", k_min=4, k_max=4, target_k=4)
+    assert metadata["label_dependency"] is False
+    assert metadata["records"] == 60
+
+
 def test_rejects_missing_columns(tmp_path):
     dataset = tmp_path / "bad.csv"
     pd.DataFrame({"humedad_pct": range(20)}).to_csv(dataset, index=False)

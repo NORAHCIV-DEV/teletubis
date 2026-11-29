@@ -1,159 +1,385 @@
-"""Limpieza, validacion y diagnostico reproducible del dataset GeoRisk AI."""
+"""Integridad del dataset y transformadores ajustados exclusivamente en train."""
 from __future__ import annotations
 
+import hashlib
 import json
+import unicodedata
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-NUMERIC_LIMITS = {
-    "precipitacion_24h_mm": (0, 10_000),
-    "precipitacion_3d_mm": (0, 20_000),
-    "precipitacion_7d_mm": (0, 30_000),
-    "pendiente_grados": (0, 90),
-    "elevacion_m": (0, 9_000),
-    "humedad_pct": (0, 100),
-    "indice_riesgo_deslizamiento": (0, 100),
-    "deslizamiento_ocurrido": (0, 1),
-}
-PREDICTORS = [
+NUMERIC_FEATURES = [
     "precipitacion_24h_mm", "precipitacion_3d_mm", "precipitacion_7d_mm",
     "pendiente_grados", "elevacion_m", "humedad_pct",
 ]
-CATEGORICAL = ["departamento", "tipo_suelo", "geologia"]
-REQUIRED = [*CATEGORICAL, *PREDICTORS, "deslizamiento_ocurrido"]
+CATEGORICAL_FEATURES = ["departamento", "tipo_suelo", "geologia"]
+FEATURES = [*NUMERIC_FEATURES, *CATEGORICAL_FEATURES]
+TARGET = "deslizamiento_ocurrido"
+ID_COLUMN = "id_registro"
+REQUIRED = [*FEATURES, TARGET]
+NUMERIC_LIMITS = {
+    "precipitacion_24h_mm": (0.0, 10_000.0),
+    "precipitacion_3d_mm": (0.0, 20_000.0),
+    "precipitacion_7d_mm": (0.0, 30_000.0),
+    "pendiente_grados": (0.0, 90.0),
+    "elevacion_m": (0.0, 9_000.0),
+    "humedad_pct": (0.0, 100.0),
+    "indice_riesgo_deslizamiento": (0.0, 100.0),
+}
+CATEGORY_VALUES = {
+    "departamento": ["Cochabamba", "Chuquisaca", "La Paz", "Oruro", "Potosi", "Tarija"],
+    "tipo_suelo": ["Arenoso", "Arcilloso", "Franco", "Limoso"],
+    "geologia": ["Metamórfica", "Sedimentaria", "Ígnea"],
+}
+# Referencias estables para que el vector de inferencia tenga un esquema fijo.
+CATEGORY_BASE = {
+    "departamento": "Chuquisaca",
+    "tipo_suelo": "Arcilloso",
+    "geologia": "Metamórfica",
+}
 
 
-def _outlier_counts(frame: pd.DataFrame) -> dict[str, int]:
-    result = {}
-    for column in PREDICTORS:
+def _fold(value: Any) -> str:
+    text = unicodedata.normalize("NFKD", str(value).strip().casefold())
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    return " ".join(text.split())
+
+
+_CATEGORY_LOOKUP = {
+    column: {_fold(value): value for value in values}
+    for column, values in CATEGORY_VALUES.items()
+}
+_CATEGORY_ALIASES = {
+    "departamento": {"potosi": "Potosi"},
+    "tipo_suelo": {
+        "suelo arenoso": "Arenoso", "suelo arcilloso": "Arcilloso",
+        "suelo franco": "Franco", "suelo limoso": "Limoso",
+    },
+    "geologia": {},
+}
+
+
+class DataIntegrityError(ValueError):
+    """El dataset contiene identificadores contradictorios o no recuperables."""
+
+
+def normalize_category(value: Any, column: str, *, unknown_as_missing: bool = False) -> str | float:
+    if pd.isna(value) or not str(value).strip():
+        return np.nan
+    folded = _fold(value)
+    canonical = _CATEGORY_ALIASES.get(column, {}).get(folded)
+    canonical = canonical or _CATEGORY_LOOKUP.get(column, {}).get(folded)
+    if canonical is None:
+        if unknown_as_missing:
+            return np.nan
+        raise ValueError(f"Categoría no reconocida para {column}: {value!r}")
+    return canonical
+
+
+def _rainfall_inconsistency(frame: pd.DataFrame) -> dict[str, Any]:
+    cols = ["precipitacion_24h_mm", "precipitacion_3d_mm", "precipitacion_7d_mm"]
+    if not set(cols).issubset(frame.columns):
+        return {"filas_24h_mayor_3d": 0, "filas_3d_mayor_7d": 0,
+                "filas_incoherentes": 0, "porcentaje_incoherente": 0.0}
+    rain = frame[cols].apply(pd.to_numeric, errors="coerce")
+    first = rain[cols[0]] > rain[cols[1]]
+    second = rain[cols[1]] > rain[cols[2]]
+    affected = first | second
+    denominator = int(rain.notna().all(axis=1).sum())
+    return {
+        "filas_24h_mayor_3d": int(first.sum()),
+        "filas_3d_mayor_7d": int(second.sum()),
+        "filas_incoherentes": int(affected.sum()),
+        "porcentaje_incoherente": round(100 * int(affected.sum()) / denominator, 4)
+        if denominator else 0.0,
+        "registros_completos_evaluados": denominator,
+    }
+
+
+def _iqr_report(frame: pd.DataFrame) -> dict[str, Any]:
+    counts: dict[str, int] = {}
+    row_masks = []
+    for column in NUMERIC_FEATURES:
         if column not in frame:
             continue
-        values = pd.to_numeric(frame[column], errors="coerce").dropna()
-        if values.empty:
-            result[column] = 0
+        values = pd.to_numeric(frame[column], errors="coerce").replace([np.inf, -np.inf], np.nan)
+        valid = values.dropna()
+        if valid.empty:
+            counts[column] = 0
             continue
-        q1, q3 = values.quantile([0.25, 0.75])
+        q1, q3 = valid.quantile([0.25, 0.75])
         spread = q3 - q1
-        result[column] = int(((values < q1 - 1.5 * spread) |
-                              (values > q3 + 1.5 * spread)).sum())
-    return result
+        mask = ((values < q1 - 1.5 * spread) | (values > q3 + 1.5 * spread)).fillna(False)
+        counts[column] = int(mask.sum())
+        row_masks.append(mask)
+    affected_rows = int(pd.concat(row_masks, axis=1).any(axis=1).sum()) if row_masks else 0
+    return {"valores_por_columna": counts,
+            "valores_atipicos_detectados": int(sum(counts.values())),
+            "filas_afectadas": affected_rows}
 
 
-def quality_report(frame: pd.DataFrame) -> dict[str, Any]:
-    """Resume faltantes, duplicados, rangos inválidos y atípicos IQR."""
+def validate_and_clean_dataset(
+    frame: pd.DataFrame,
+    *,
+    dataset_path: Path | None = None,
+    scenario: str = "A",
+    generator_version: str = "original",
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Aplica solo reglas deterministas; no aprende medianas, modas ni percentiles."""
     missing = sorted(set(REQUIRED) - set(frame.columns))
-    return {
-        "registros": int(len(frame)),
-        "columnas": int(len(frame.columns)),
-        "nulos_por_columna": {str(k): int(v) for k, v in
-                              frame.isna().sum().items() if int(v)},
-        "nulos_totales": int(frame.isna().sum().sum()),
-        "filas_duplicadas": int(frame.duplicated().sum()),
-        "ids_duplicados": int(frame["id_registro"].duplicated().sum())
-        if "id_registro" in frame else 0,
-        "valores_atipicos_iqr": _outlier_counts(frame),
-        "valores_fuera_de_rango": {
-            col: int(((pd.to_numeric(frame[col], errors="coerce") < low) |
-                      (pd.to_numeric(frame[col], errors="coerce") > high)).sum())
-            for col, (low, high) in NUMERIC_LIMITS.items() if col in frame
-        },
-        "columnas_requeridas_ausentes": missing,
-    }
-
-
-def clean_dataset(frame: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Corrige tipos/rangos, faltantes, duplicados y limita atípicos extremos.
-
-    Los valores plausibles extremos se conservan; para los predictores se aplica
-    winsorización 1%-99% a fin de reducir su influencia sin eliminar filas.
-    """
-    missing_columns = sorted(set(REQUIRED) - set(frame.columns))
-    if missing_columns:
-        raise ValueError(f"Faltan columnas requeridas: {', '.join(missing_columns)}")
+    if missing:
+        raise ValueError(f"Faltan columnas requeridas: {', '.join(missing)}")
     data = frame.copy()
-    before = quality_report(data)
+    original_count = len(data)
+    before_incoherence = _rainfall_inconsistency(data)
+    before_iqr = _iqr_report(data)
+    original_nulls = {str(col): int(count) for col, count in data.isna().sum().items() if count}
 
-    numeric_columns = [column for column in ["id_registro", *NUMERIC_LIMITS]
-                       if column in data]
-    for column in numeric_columns:
-        data[column] = pd.to_numeric(data[column], errors="coerce")
-    data.replace([np.inf, -np.inf], np.nan, inplace=True)
-    for column, (low, high) in NUMERIC_LIMITS.items():
-        if column not in data:
-            continue
-        data.loc[~data[column].between(low, high), column] = np.nan
+    numeric_candidates = [column for column in NUMERIC_LIMITS if column in data] + [TARGET]
+    if ID_COLUMN in data:
+        numeric_candidates.append(ID_COLUMN)
+    modified_indexes: set[Any] = set()
+    non_numeric: dict[str, int] = {}
+    infinities: dict[str, int] = {}
+    out_of_range: dict[str, int] = {}
+    for column in numeric_candidates:
+        raw = data[column]
+        numeric = pd.to_numeric(raw, errors="coerce")
+        non_numeric_mask = raw.notna() & numeric.isna()
+        infinite_mask = pd.Series(np.isinf(numeric.to_numpy(dtype=float, na_value=np.nan)), index=data.index)
+        non_numeric[column] = int(non_numeric_mask.sum())
+        infinities[column] = int(infinite_mask.sum())
+        if column != TARGET:
+            modified_indexes.update(data.index[non_numeric_mask | infinite_mask].tolist())
+        data[column] = numeric.replace([np.inf, -np.inf], np.nan)
+        if column in NUMERIC_LIMITS:
+            low, high = NUMERIC_LIMITS[column]
+            invalid = ~data[column].between(low, high)
+            out_of_range[column] = int(invalid.fillna(False).sum())
+            modified_indexes.update(data.index[invalid.fillna(False)].tolist())
+            data.loc[invalid, column] = np.nan
 
-    # Estandariza espacios y variantes de escritura en campos categóricos.
-    aliases = {
-        "departamento": {"potosí": "Potosi", "santa cruz ": "Santa Cruz"},
-        "tipo_suelo": {},
-        "geologia": {"ignea": "Ígnea", "ígnea": "Ígnea",
-                     "metamorfica": "Metamórfica", "sedimentaria": "Sedimentaria"},
+    invalid_id = pd.Series(False, index=data.index)
+    if ID_COLUMN in data:
+        ids = data[ID_COLUMN]
+        invalid_id = ids.isna() | (ids <= 0) | (ids % 1 != 0)
+        invalid_id_count = int(invalid_id.sum())
+        modified_indexes.update(data.index[invalid_id].tolist())
+        data = data.loc[~invalid_id].copy()
+    else:
+        invalid_id_count = 0
+
+    # Los duplicados exactos son redundantes incluso en datasets de prueba sin ID.
+    exact_duplicates = int(data.duplicated(keep="first").sum())
+    data = data.drop_duplicates(keep="first").copy()
+
+    id_duplicate_count = 0
+    conflicting_ids: list[str] = []
+    contradictory_label_ids: list[str] = []
+    if ID_COLUMN in data:
+        duplicate_ids = data.loc[data[ID_COLUMN].duplicated(keep=False), ID_COLUMN]
+        id_duplicate_count = int(duplicate_ids.nunique())
+        for identifier, rows in data[data[ID_COLUMN].isin(duplicate_ids)].groupby(ID_COLUMN, sort=False):
+            conflicting_ids.append(str(identifier))
+            if rows[TARGET].nunique(dropna=False) > 1:
+                contradictory_label_ids.append(str(identifier))
+        # No escoger arbitrariamente una versión. Se excluyen y quedan cuantificados.
+        data = data.loc[~data[ID_COLUMN].isin(duplicate_ids)].copy()
+
+    # Count label defects against the original rows, before any other exclusion.
+    raw_labels = pd.to_numeric(frame[TARGET], errors="coerce")
+    invalid_label_reasons: dict[str, int] = {
+        "faltante": int(frame[TARGET].isna().sum()),
+        "no_numerica": int((frame[TARGET].notna() & raw_labels.isna()).sum()),
+        "infinita": int(np.isinf(raw_labels.to_numpy(dtype=float, na_value=np.nan)).sum()),
     }
-    for column in CATEGORICAL:
-        values = data[column].astype("string").str.strip()
-        folded = values.str.casefold()
-        data[column] = folded.map(aliases[column]).fillna(values)
-        data.loc[data[column].eq("<NA>"), column] = np.nan
+    labels = data[TARGET]
+    fractional = labels.notna() & ~labels.isin([0, 1]) & labels.between(0, 1, inclusive="neither")
+    invalid_label_reasons["fraccionaria"] = int(fractional.sum())
+    invalid_label_reasons["fuera_de_0_1"] = int((labels.notna() & ~labels.isin([0, 1]) & ~fractional).sum())
+    valid_label = labels.isin([0, 1])
+    invalid_label_count = int((~valid_label).sum())
+    data = data.loc[valid_label].copy()
+    data[TARGET] = data[TARGET].astype(int)
 
-    # Un ID ausente no se puede imputar con sentido; repetidos conservan el primero.
-    if "id_registro" in data:
-        data = data.dropna(subset=["id_registro"])
-    if "id_registro" in data:
-        data = data.drop_duplicates()
-        data = data.drop_duplicates(subset=["id_registro"], keep="first")
-    for column in NUMERIC_LIMITS:
-        if column not in data:
-            continue
-        if column != "deslizamiento_ocurrido":
-            median = data[column].median()
-            data[column] = data[column].fillna(median if pd.notna(median) else 0)
-    # Etiquetas inválidas no tienen imputación semántica: se excluyen esas filas.
-    data = data.dropna(subset=["deslizamiento_ocurrido"])
-    data["deslizamiento_ocurrido"] = data["deslizamiento_ocurrido"].astype(int)
-    for column in CATEGORICAL:
-        mode = data[column].mode(dropna=True)
-        data[column] = data[column].fillna(mode.iloc[0] if not mode.empty else "Desconocido")
+    category_changes: dict[str, int] = {}
+    category_unknowns: dict[str, int] = {}
+    for column in CATEGORICAL_FEATURES:
+        original_values = data[column].copy()
+        normalized = original_values.map(lambda value: normalize_category(value, column, unknown_as_missing=True))
+        category_changes[column] = int((original_values.notna() & normalized.notna() &
+                                        original_values.astype(str).ne(normalized.astype(str))).sum())
+        unknown_mask = original_values.notna() & original_values.astype(str).str.strip().ne("") & normalized.isna()
+        category_unknowns[column] = int(unknown_mask.sum())
+        changed = (original_values.isna() | original_values.astype(str).str.strip().eq("") |
+                   original_values.astype(str).ne(normalized.astype(str)))
+        modified_indexes.update(data.index[changed.fillna(True)].tolist())
+        data[column] = normalized
 
-    for column in PREDICTORS:
-        lower, upper = data[column].quantile([0.01, 0.99])
-        data[column] = data[column].clip(lower=lower, upper=upper)
-
-    data.reset_index(drop=True, inplace=True)
-    after = quality_report(data)
+    # Unknown/empty categories are treated as missing and imputed after the split.
+    model_data = data[[*FEATURES, TARGET] + ([ID_COLUMN] if ID_COLUMN in data else [])].copy()
+    model_data.reset_index(drop=True, inplace=True)
+    after_incoherence = _rainfall_inconsistency(model_data)
+    after_iqr = _iqr_report(model_data)
+    hash_value = None
+    if dataset_path and Path(dataset_path).exists():
+        hash_value = hashlib.sha256(Path(dataset_path).read_bytes()).hexdigest()
+    elif dataset_path is None:
+        hash_value = hashlib.sha256(frame.to_csv(index=False).encode("utf-8")).hexdigest()
+    valid_records = len(model_data)
     report = {
-        "antes": before,
-        "despues": after,
-        "cambios": {
-            "filas_eliminadas": int(before["registros"] - after["registros"]),
-            "nulos_resueltos": int(before["nulos_totales"] - after["nulos_totales"]),
-            "filas_duplicadas_resueltas": before["filas_duplicadas"],
-            "outliers_iqr_antes": int(sum(before["valores_atipicos_iqr"].values())),
-            "outliers_iqr_despues": int(sum(after["valores_atipicos_iqr"].values())),
+        "scenario": scenario,
+        "generator_version": generator_version,
+        "dataset_sha256": hash_value,
+        "registros_originales": original_count,
+        "registros_finales": valid_records,
+        "filas_eliminadas": original_count - valid_records,
+        "nulos_originales_por_columna": original_nulls,
+        "no_numericos_por_columna": non_numeric,
+        "infinitos_por_columna": infinities,
+        "fuera_de_rango_por_columna": out_of_range,
+        "duplicados_exactos_eliminados": exact_duplicates,
+        "ids_invalidos_eliminados": invalid_id_count,
+        "ids_repetidos_excluidos": id_duplicate_count,
+        "ids_contradictorios": conflicting_ids,
+        "ids_con_etiquetas_contradictorias": contradictory_label_ids,
+        "etiquetas_invalidas_excluidas": invalid_label_count,
+        "detalle_etiquetas_invalidas": invalid_label_reasons,
+        "categorias_normalizadas_por_columna": category_changes,
+        "categorias_desconocidas_convertidas_a_faltantes": category_unknowns,
+        "coherencia_precipitaciones_antes": before_incoherence,
+        "coherencia_precipitaciones_despues_integridad": after_incoherence,
+        "atipicos_iqr_antes": before_iqr,
+        "atipicos_iqr_despues_integridad": after_iqr,
+        "eventos_extremos_plausibles": {
+            "criterio": "precipitacion_7d_mm >= 500 mm; indicador descriptivo, no regla de exclusión",
+            "cantidad": int((pd.to_numeric(model_data["precipitacion_7d_mm"], errors="coerce") >= 500).sum()),
+            "preservados_por_integridad": True,
         },
+        "filas_con_algun_valor_corregible": len(modified_indexes),
+        "nota": "La integridad no ajusta estadísticas. Imputadores, codificador, scaler y límites opcionales se ajustan solo con X_train.",
     }
-    return data, report
+    return model_data, report
 
 
-def preprocess_file(input_path: Path, output_path: Path,
-                    report_path: Path | None = None) -> dict[str, Any]:
-    source = pd.read_csv(input_path)
-    clean, report = clean_dataset(source)
+class GeoRiskPreprocessor(BaseEstimator, TransformerMixin):
+    """Imputa, codifica y escala. fit() aprende exclusivamente de los datos recibidos."""
+
+    def __init__(self, winsorize: bool = False, lower_quantile: float = 0.01,
+                 upper_quantile: float = 0.99):
+        self.winsorize = winsorize
+        self.lower_quantile = lower_quantile
+        self.upper_quantile = upper_quantile
+
+    def _normalize_frame(self, X: pd.DataFrame, *, strict_unknown: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
+        if not isinstance(X, pd.DataFrame):
+            X = pd.DataFrame(X, columns=FEATURES)
+        missing = sorted(set(FEATURES) - set(X.columns))
+        if missing:
+            raise ValueError(f"Faltan columnas requeridas: {', '.join(missing)}")
+        numeric = pd.DataFrame(index=X.index)
+        for column in NUMERIC_FEATURES:
+            values = pd.to_numeric(X[column], errors="coerce").replace([np.inf, -np.inf], np.nan)
+            low, high = NUMERIC_LIMITS[column]
+            numeric[column] = values.where(values.between(low, high))
+        categorical = pd.DataFrame(index=X.index)
+        for column in CATEGORICAL_FEATURES:
+            categorical[column] = X[column].map(
+                lambda value: normalize_category(value, column, unknown_as_missing=not strict_unknown)
+            )
+        return numeric, categorical
+
+    def fit(self, X: pd.DataFrame, y: Any = None):
+        if not 0 <= self.lower_quantile < self.upper_quantile <= 1:
+            raise ValueError("Los cuantiles deben cumplir 0 <= lower < upper <= 1")
+        numeric, categorical = self._normalize_frame(X, strict_unknown=False)
+        self.numeric_medians_ = {}
+        self.quantile_bounds_ = {}
+        for column in NUMERIC_FEATURES:
+            valid = numeric[column].dropna()
+            if valid.empty:
+                raise ValueError(f"No hay valores válidos en entrenamiento para {column}")
+            self.numeric_medians_[column] = float(valid.median())
+            if self.winsorize:
+                self.quantile_bounds_[column] = tuple(
+                    float(value) for value in valid.quantile([self.lower_quantile, self.upper_quantile])
+                )
+            else:
+                self.quantile_bounds_[column] = (None, None)
+        self.categorical_modes_ = {}
+        for column in CATEGORICAL_FEATURES:
+            modes = categorical[column].mode(dropna=True)
+            if modes.empty:
+                raise ValueError(f"No hay categorías válidas en entrenamiento para {column}")
+            self.categorical_modes_[column] = str(modes.iloc[0])
+            categorical[column] = categorical[column].fillna(self.categorical_modes_[column])
+        numeric = self._impute_numeric(numeric, apply_clip=True)
+        self.encoder_ = OneHotEncoder(
+            categories=[CATEGORY_VALUES[column] for column in CATEGORICAL_FEATURES],
+            drop=[CATEGORY_BASE[column] for column in CATEGORICAL_FEATURES],
+            handle_unknown="error", sparse_output=False,
+        )
+        encoded = self.encoder_.fit_transform(categorical[CATEGORICAL_FEATURES])
+        combined = np.column_stack([numeric[NUMERIC_FEATURES].to_numpy(dtype=float), encoded])
+        self.scaler_ = StandardScaler().fit(combined)
+        self.feature_names_ = [*NUMERIC_FEATURES, *self.encoder_.get_feature_names_out(CATEGORICAL_FEATURES).tolist()]
+        self.n_features_in_ = len(FEATURES)
+        self.feature_names_in_ = np.asarray(FEATURES, dtype=object)
+        return self
+
+    def _impute_numeric(self, numeric: pd.DataFrame, *, apply_clip: bool) -> pd.DataFrame:
+        result = numeric.copy()
+        for column in NUMERIC_FEATURES:
+            low, high = self.quantile_bounds_[column]
+            if apply_clip and self.winsorize:
+                result[column] = result[column].clip(lower=low, upper=high)
+            result[column] = result[column].fillna(self.numeric_medians_[column])
+        return result
+
+    def transform(self, X: pd.DataFrame) -> np.ndarray:
+        if not hasattr(self, "scaler_"):
+            raise RuntimeError("GeoRiskPreprocessor debe ajustarse con fit antes de transform")
+        numeric, categorical = self._normalize_frame(X, strict_unknown=True)
+        numeric = self._impute_numeric(numeric, apply_clip=True)
+        for column in CATEGORICAL_FEATURES:
+            categorical[column] = categorical[column].fillna(self.categorical_modes_[column])
+        encoded = self.encoder_.transform(categorical[CATEGORICAL_FEATURES])
+        combined = np.column_stack([numeric[NUMERIC_FEATURES].to_numpy(dtype=float), encoded])
+        return self.scaler_.transform(combined)
+
+    def get_feature_names_out(self, input_features=None) -> np.ndarray:
+        if not hasattr(self, "feature_names_"):
+            raise RuntimeError("GeoRiskPreprocessor debe ajustarse antes de consultar las columnas")
+        return np.asarray(self.feature_names_, dtype=object)
+
+
+def preprocess_file(input_path: Path, output_path: Path, report_path: Path) -> dict[str, Any]:
+    raw = pd.read_csv(input_path)
+    scenario = "B" if input_path.stem.endswith("_B") else "A"
+    generator = "scenario-b-coherent-rain-v1" if scenario == "B" else "original-scenario-a"
+    cleaned, report = validate_and_clean_dataset(
+        raw, dataset_path=input_path, scenario=scenario, generator_version=generator
+    )
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    clean.to_csv(output_path, index=False)
-    if report_path:
-        report_path.parent.mkdir(parents=True, exist_ok=True)
-        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    cleaned.to_csv(output_path, index=False)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
 
 
 if __name__ == "__main__":
     root = Path(__file__).resolve().parent
-    report = preprocess_file(root / "Dataset_10000_Bolivia_Sintetico.csv",
-                             root / "Dataset_10000_Bolivia_Sintetico_limpio.csv",
+    input_file = root / "Dataset_10000_Bolivia_Sintetico_B.csv"
+    if not input_file.exists():
+        input_file = root / "Dataset_10000_Bolivia_Sintetico.csv"
+    report = preprocess_file(input_file, root / "Dataset_10000_Bolivia_Sintetico_limpio.csv",
                              root / "reporte_calidad_datos.json")
-    print(json.dumps(report["cambios"], ensure_ascii=False, indent=2))
-
+    print(json.dumps({key: report[key] for key in (
+        "scenario", "registros_originales", "registros_finales", "filas_eliminadas",
+        "coherencia_precipitaciones_antes", "coherencia_precipitaciones_despues_integridad",
+        "atipicos_iqr_antes", "eventos_extremos_plausibles",
+    )}, ensure_ascii=False, indent=2))

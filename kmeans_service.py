@@ -12,7 +12,7 @@ import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
-from preprocesamiento_datos import REQUIRED, clean_dataset
+from preprocesamiento_datos import NUMERIC_LIMITS
 
 FEATURES = ["precipitacion_24h_mm", "precipitacion_3d_mm", "precipitacion_7d_mm",
             "pendiente_grados", "elevacion_m", "humedad_pct"]
@@ -44,13 +44,22 @@ def _prepare(df: pd.DataFrame) -> pd.DataFrame:
     if missing:
         raise ValueError(f"Faltan columnas requeridas: {', '.join(missing)}")
     data = df[FEATURES].apply(pd.to_numeric, errors="coerce")
-    data = data.replace([np.inf, -np.inf], np.nan).dropna().drop_duplicates()
+    data = data.replace([np.inf, -np.inf], np.nan)
+    for column in FEATURES:
+        low, high = NUMERIC_LIMITS[column]
+        data[column] = data[column].where(data[column].between(low, high))
+        median = data[column].median()
+        if pd.isna(median):
+            raise ValueError(f"No hay valores validos para {column}")
+        data[column] = data[column].fillna(median)
     if len(data) < 10:
         raise ValueError("Se requieren al menos 10 registros validos para entrenar K-Means")
     variable = data.nunique() > 1
     if not variable.all():
         raise ValueError(f"Caracteristicas constantes: {data.columns[~variable].tolist()}")
-    return data.clip(data.quantile(0.01), data.quantile(0.99), axis=1)
+    # K-Means usa solo predictores; no inspecciona ni filtra por etiquetas.
+    # Los extremos plausibles se conservan.
+    return data
 
 
 def _names(profiles: list[dict[str, Any]]) -> dict[int, dict[str, str]]:
@@ -93,14 +102,7 @@ def _names(profiles: list[dict[str, Any]]) -> dict[int, dict[str, str]]:
 def train(dataset_path: Path, artifact_dir: Path, k_min: int = 2, k_max: int = 6,
           target_k: int = 4) -> dict[str, Any]:
     raw = pd.read_csv(dataset_path)
-    # El dataset completo pasa por la misma limpieza que el clasificador.
-    # El modo reducido conserva compatibilidad con datasets de prueba de K-Means.
-    if set(REQUIRED).issubset(raw.columns):
-        raw, quality = clean_dataset(raw)
-        clean = _prepare(raw)
-    else:
-        quality = None
-        clean = _prepare(raw)
+    clean = _prepare(raw)
     scaler = StandardScaler()
     scaled = scaler.fit_transform(clean)
     candidates, models = [], {}
@@ -142,8 +144,7 @@ def train(dataset_path: Path, artifact_dir: Path, k_min: int = 2, k_max: int = 6
                 "selection_reason": "Cuatro perfiles para el analisis H4 de Data Storytelling y Gestalt",
                 "silhouette": selected["silhouette"], "wcss": selected["wcss"],
                 "candidates": candidates, "segments": profiles}
-    if quality:
-        metadata["data_quality"] = quality
+    metadata["label_dependency"] = False
     artifact_dir.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, artifact_dir / "kmeans_model.joblib")
     joblib.dump(scaler, artifact_dir / "kmeans_scaler.joblib")
