@@ -113,9 +113,30 @@ def entrenar_y_guardar(dataset_path=DATASET, output_dir=".") -> dict[str, Any]:
             X_train, y_train, X_eval, y_eval, winsorize=winsorize
         )
         name = "con_winsorizacion_ajustada_en_train" if winsorize else "sin_winsorizacion"
+        rain_impact = {}
+        for column in ["precipitacion_24h_mm", "precipitacion_3d_mm", "precipitacion_7d_mm"]:
+            values = pd.to_numeric(X[column], errors="coerce")
+            low, high = transformer.quantile_bounds_[column]
+            compared = values.clip(lower=low, upper=high) if winsorize else values
+            rain_impact[column] = {
+                "original_mean": float(values.mean()),
+                "original_p95": float(values.quantile(.95)),
+                "original_max": float(values.max()),
+                "after_train_fitted_bounds_mean": float(compared.mean()),
+                "after_train_fitted_bounds_p95": float(compared.quantile(.95)),
+                "after_train_fitted_bounds_max": float(compared.max()),
+            }
         candidates[name] = {
             "winsorize": winsorize,
             "metricas": metrics,
+            "precipitation_distribution_sensitivity": rain_impact,
+            "extreme_weekly_rain_rows_original": int((X["precipitacion_7d_mm"] >= 500).sum()),
+            "extreme_weekly_rain_rows_after_train_fitted_bounds": int(
+                (X["precipitacion_7d_mm"].clip(
+                    lower=transformer.quantile_bounds_["precipitacion_7d_mm"][0],
+                    upper=transformer.quantile_bounds_["precipitacion_7d_mm"][1]
+                ) >= 500).sum()
+            ) if winsorize else int((X["precipitacion_7d_mm"] >= 500).sum()),
             "limites_ajustados_en_entrenamiento": {
                 key: list(value) for key, value in transformer.quantile_bounds_.items()
             },

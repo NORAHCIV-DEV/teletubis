@@ -192,17 +192,17 @@ def validate_and_clean_dataset(
 
     # Count label defects against the original rows, before any other exclusion.
     raw_labels = pd.to_numeric(frame[TARGET], errors="coerce")
+    raw_label_fractional = raw_labels.notna() & raw_labels.between(0, 1, inclusive="neither")
     invalid_label_reasons: dict[str, int] = {
         "faltante": int(frame[TARGET].isna().sum()),
         "no_numerica": int((frame[TARGET].notna() & raw_labels.isna()).sum()),
         "infinita": int(np.isinf(raw_labels.to_numpy(dtype=float, na_value=np.nan)).sum()),
+        "fraccionaria": int(raw_label_fractional.sum()),
+        "fuera_de_0_1": int((raw_labels.notna() & ~raw_labels.isin([0, 1]) & ~raw_label_fractional).sum()),
     }
     labels = data[TARGET]
-    fractional = labels.notna() & ~labels.isin([0, 1]) & labels.between(0, 1, inclusive="neither")
-    invalid_label_reasons["fraccionaria"] = int(fractional.sum())
-    invalid_label_reasons["fuera_de_0_1"] = int((labels.notna() & ~labels.isin([0, 1]) & ~fractional).sum())
     valid_label = labels.isin([0, 1])
-    invalid_label_count = int((~valid_label).sum())
+    invalid_label_count = int((~raw_labels.isin([0, 1])).sum())
     data = data.loc[valid_label].copy()
     data[TARGET] = data[TARGET].astype(int)
 

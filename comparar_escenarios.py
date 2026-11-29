@@ -47,13 +47,14 @@ def main() -> None:
         frame_b = generate_dataset(seed=42)
         path_b = work / "Dataset_10000_Bolivia_Sintetico_B.csv"
         frame_b.to_csv(path_b, index=False)
-        metrics = {}
+        metrics, sensitivity = {}, {}
         for name, frame, path in (
             ("A", frame_a, work / "Dataset_10000_Bolivia_Sintetico.csv"),
             ("B", frame_b, path_b),
         ):
             out = work / f"artifacts_{name}"
             metrics[name] = entrenar_y_guardar(path, out)
+            sensitivity[name] = json.loads((out / "metricas_evaluacion.json").read_text(encoding="utf-8"))["winsorization_sensitivity"]
         s_a, s_b = _summary(frame_a), _summary(frame_b)
         lines = [
             "# Comparación de calidad y modelos: escenarios A/B", "",
@@ -87,7 +88,26 @@ def main() -> None:
         lines.append(f"| Valores | {metrics['A']['matriz_confusion_tn_fp_fn_tp']} | {metrics['B']['matriz_confusion_tn_fp_fn_tp']} |")
         lines += ["", "Se ejecuta además la sensibilidad con winsorización de cuantiles 1%/99%, ajustada solo en train. "
                   "El modelo desplegado se fija a priori sin winsorización para conservar extremos plausibles; "
-                  "el holdout no decide la estrategia.", ""]
+                  "el holdout no decide la estrategia.", "",
+                  "| Escenario | Eventos lluvia 7d >=500 antes | Después de límites train 1%-99% |",
+                  "|---|---:|---:|"]
+        for name in ("A", "B"):
+            winsorized = sensitivity[name]["con_winsorizacion_ajustada_en_train"]
+            lines.append(f"| {name} | {winsorized['extreme_weekly_rain_rows_original']} | {winsorized['extreme_weekly_rain_rows_after_train_fitted_bounds']} |")
+        lines += ["", "| Escenario | Lluvia 7d p95 original / winsorizada | Lluvia 7d máximo original / winsorizada |",
+                  "|---|---:|---:|"]
+        for name in ("A", "B"):
+            impact = sensitivity[name]["con_winsorizacion_ajustada_en_train"]["precipitation_distribution_sensitivity"]["precipitacion_7d_mm"]
+            lines.append(f"| {name} | {impact['original_p95']:.2f} / {impact['after_train_fitted_bounds_p95']:.2f} | {impact['original_max']:.2f} / {impact['after_train_fitted_bounds_max']:.2f} |")
+        lines += ["", "## Métricas de sensibilidad por estrategia", "",
+                  "| Escenario | Estrategia | Accuracy | F1 macro | F1 binario | Recall | FN | ROC-AUC |",
+                  "|---|---|---:|---:|---:|---:|---:|---:|"]
+        for name in ("A", "B"):
+            for strategy in ("sin_winsorizacion", "con_winsorizacion_ajustada_en_train"):
+                m = sensitivity[name][strategy]["metricas"]
+                lines.append(f"| {name} | {strategy} | {m['accuracy']:.4f} | {m['f1_macro']:.4f} | {m['f1_binario']:.4f} | {m['recall']:.4f} | {m['falsos_negativos']} | {m['roc_auc']:.4f} |")
+        lines += ["", "Los eventos extremos continúan en los datos originales; "
+                  "su reducción en la variante winsorizada es un análisis de sensibilidad.", ""]
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text("\n".join(lines), encoding="utf-8")
         print(OUT.read_text(encoding="utf-8"))
