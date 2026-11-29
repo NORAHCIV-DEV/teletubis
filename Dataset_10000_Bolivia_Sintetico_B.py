@@ -68,10 +68,11 @@ def generate_dataset(n_records: int = N_RECORDS, seed: int = SEED) -> pd.DataFra
     return df
 
 
-def _git_commit(directory: Path) -> str | None:
+def _git_commit(script_path: Path) -> str | None:
     try:
         return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=directory, text=True,
+            ["git", "log", "-1", "--format=%H", "--follow", "--", script_path.name],
+            cwd=script_path.parent, text=True,
             stderr=subprocess.DEVNULL,
         ).strip()
     except (OSError, subprocess.CalledProcessError):
@@ -88,7 +89,7 @@ def write_dataset(root: Path, n_records: int = N_RECORDS, seed: int = SEED) -> d
         "scenario": "B",
         "generator_version": GENERATOR_VERSION,
         "generator_file": script_path.name,
-        "generator_git_commit": _git_commit(script_path.parent),
+        "generator_git_commit": _git_commit(script_path),
         "generator_sha256": hashlib.sha256(script_path.read_bytes()).hexdigest(),
         "dataset_file": dataset_path.name,
         "dataset_sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest(),
