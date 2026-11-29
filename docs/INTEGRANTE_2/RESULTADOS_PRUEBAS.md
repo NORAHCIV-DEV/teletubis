@@ -22,7 +22,7 @@ Las funciones de rutas de `/predecir`, `/info` y `/segmentacion` se ejercitaron 
 
 ## Frontend y CI
 
-No se pudo ejecutar `npm ci` ni `npm run build` localmente porque `npm` no está instalado. El workflow de GitHub Actions del PR incluye un job de build; el estado de CI debe verificarse después de publicar estos commits. No se declara aprobado antes de que GitHub informe el resultado del último commit.
+No se pudo ejecutar `npm ci` ni `npm run build` en el entorno local porque `npm` no está instalado. GitHub Actions sí completó ambos jobs con éxito en el commit `ba7529e0ca6bf23276a685fb04fac1f56f188395` (workflow `CI`, run `46317000387`): `pruebas-python` y `build-frontend`, incluyendo `npm ci` y `npm run build`.
 
 ## Comparación RF
 
