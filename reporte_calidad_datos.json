@@ -1,0 +1,63 @@
+{
+  "antes": {
+    "registros": 10000,
+    "columnas": 13,
+    "nulos_por_columna": {},
+    "nulos_totales": 0,
+    "filas_duplicadas": 0,
+    "ids_duplicados": 0,
+    "valores_atipicos_iqr": {
+      "precipitacion_24h_mm": 511,
+      "precipitacion_3d_mm": 470,
+      "precipitacion_7d_mm": 1219,
+      "pendiente_grados": 40,
+      "elevacion_m": 0,
+      "humedad_pct": 39
+    },
+    "valores_fuera_de_rango": {
+      "precipitacion_24h_mm": 0,
+      "precipitacion_3d_mm": 0,
+      "precipitacion_7d_mm": 0,
+      "pendiente_grados": 0,
+      "elevacion_m": 0,
+      "humedad_pct": 0,
+      "indice_riesgo_deslizamiento": 0,
+      "deslizamiento_ocurrido": 0
+    },
+    "columnas_requeridas_ausentes": []
+  },
+  "despues": {
+    "registros": 10000,
+    "columnas": 13,
+    "nulos_por_columna": {},
+    "nulos_totales": 0,
+    "filas_duplicadas": 0,
+    "ids_duplicados": 0,
+    "valores_atipicos_iqr": {
+      "precipitacion_24h_mm": 511,
+      "precipitacion_3d_mm": 470,
+      "precipitacion_7d_mm": 1219,
+      "pendiente_grados": 0,
+      "elevacion_m": 0,
+      "humedad_pct": 0
+    },
+    "valores_fuera_de_rango": {
+      "precipitacion_24h_mm": 0,
+      "precipitacion_3d_mm": 0,
+      "precipitacion_7d_mm": 0,
+      "pendiente_grados": 0,
+      "elevacion_m": 0,
+      "humedad_pct": 0,
+      "indice_riesgo_deslizamiento": 0,
+      "deslizamiento_ocurrido": 0
+    },
+    "columnas_requeridas_ausentes": []
+  },
+  "cambios": {
+    "filas_eliminadas": 0,
+    "nulos_resueltos": 0,
+    "filas_duplicadas_resueltas": 0,
+    "outliers_iqr_antes": 2279,
+    "outliers_iqr_despues": 2200
+  }
+}

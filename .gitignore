@@ -12,6 +12,7 @@ artifacts/
 
 # Datasets grandes
 Dataset_10000_Bolivia_Sintetico.csv
+Dataset_10000_Bolivia_Sintetico_limpio.csv
 
 # Jupyter
 .ipynb_checkpoints/
@@ -28,3 +29,4 @@ frontend/.env
 # OS
 .DS_Store
 Thumbs.db
+
