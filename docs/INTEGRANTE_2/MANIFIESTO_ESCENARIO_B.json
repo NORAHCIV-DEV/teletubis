@@ -1,0 +1,62 @@
+{
+  "scenario": "B",
+  "generator_version": "scenario-b-coherent-rain-v1",
+  "generator_file": "Dataset_10000_Bolivia_Sintetico_B.py",
+  "generator_git_commit": "e78ca995d4e1bfdbc1aac149a291eb2aa198a632",
+  "generator_sha256": "3a6f2e1e9e92b14144512fd27341faa22837dd871a2b53246bee20805cc4e6d5",
+  "dataset_file": "Dataset_10000_Bolivia_Sintetico_B.csv",
+  "dataset_sha256": "7cd2529e65571a0b6138639fe2f9bdf3a4101ee3353eb2a177e06d7fa8e28cc7",
+  "seed": 42,
+  "records": 10000,
+  "columns": [
+    "id_registro",
+    "departamento",
+    "precipitacion_24h_mm",
+    "precipitacion_3d_mm",
+    "precipitacion_7d_mm",
+    "pendiente_grados",
+    "elevacion_m",
+    "humedad_pct",
+    "tipo_suelo",
+    "geologia",
+    "score_riesgo_bruto",
+    "indice_riesgo_deslizamiento",
+    "deslizamiento_ocurrido"
+  ],
+  "label_distribution": {
+    "0": 5772,
+    "1": 4228
+  },
+  "label_formula": "Binomial(1, indice_riesgo_deslizamiento / 100); mecanismo conservado de A.",
+  "risk_score_formula": "precipitacion_7d/max*35 + pendiente/90*25 + humedad/100*15 + Normal(0,5); fórmula conservada de A.",
+  "rainfall_formula": {
+    "24h": "incremento día más reciente ~ Exponencial(escala=15 mm)",
+    "3d": "24h + dos incrementos anteriores ~ Exponencial(escala=15 mm)",
+    "7d": "3d + cuatro incrementos anteriores ~ Exponencial(escala=30 mm) + evento [0,500,800] con probabilidades [0.90,0.08,0.02]"
+  },
+  "rainfall_incoherent_rows": 0,
+  "precipitation_summary": {
+    "precipitacion_24h_mm": {
+      "mean": 15.064683531480433,
+      "median": 10.367175959186575,
+      "p95": 45.87799844454771,
+      "max": 138.36576867139942,
+      "extreme_7d_ge_500_count": null
+    },
+    "precipitacion_3d_mm": {
+      "mean": 45.0577611123293,
+      "median": 40.295485077709706,
+      "p95": 94.30603894746376,
+      "max": 209.88755139628813,
+      "extreme_7d_ge_500_count": null
+    },
+    "precipitacion_7d_mm": {
+      "mean": 221.50384861639597,
+      "median": 166.2184987644631,
+      "p95": 675.8551889287187,
+      "max": 1232.934375192594,
+      "extreme_7d_ge_500_count": 1008
+    }
+  },
+  "scenario_a_preserved": "Dataset_10000_Bolivia_Sintetico.py; B does not overwrite A."
+}
