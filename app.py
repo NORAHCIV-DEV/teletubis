@@ -1,4 +1,5 @@
 from functools import lru_cache
+import os
 from pathlib import Path
 import unicodedata
 
@@ -10,6 +11,7 @@ from pydantic import BaseModel, Field
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import train_test_split
 from kmeans_service import Segmenter
+from visualizacion import register_results_endpoint
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -162,3 +164,12 @@ def info_modelo():
         "dataset_size": m["dataset_size"],
         "evaluado_en": f"conjunto de prueba ({m['test_size']} registros, 20 %)",
     }
+
+
+register_results_endpoint(
+    app,
+    data_root=Path(os.environ.get("GEORISK_DATASET_DIR", BASE_DIR)),
+    legacy_model=modelo,
+    legacy_scaler=scaler,
+    legacy_columns=list(columnas),
+)
