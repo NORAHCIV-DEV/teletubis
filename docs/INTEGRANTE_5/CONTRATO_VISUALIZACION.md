@@ -36,6 +36,22 @@ La interfaz React compila y pasa lint salvo una advertencia preexistente en `Con
 
 ## Estado de publicación
 
-La rama de trabajo propuesta es `feat/visualizacion-resultados`, con base en `develop`. El PR #5 de preprocesamiento sigue abierto; la integración que consume su bundle debe verificarse una vez que el administrador integre ese contrato. Los resultados de pruebas, commits y estado de GitHub Actions se registrarán en la descripción del PR cuando la publicación esté habilitada.
+La rama local `feat/visualizacion-resultados` sigue la rama remota con el mismo nombre y parte de `develop`. El PR #6 está abierto como borrador hacia `develop`; no se fusionó. El último SHA publicado antes de esta actualización fue `7ff1dbb06aa9b2802eac82724019a4d5d6a89d43`. La cuenta que figura como autora en GitHub es `ejuanangel31-coder`; el historial publicado asocia esa cuenta con `ejuanangel31@gmail.com`.
+
+El PR #5 (`fix/preprocesamiento-datos`, SHA revisado `07ce696289a5546c74e44e6f7d2d62b41ceda7ac`) continúa abierto. El administrador `NORAHCIV-DEV` fue solicitado como revisor del PR #6. No se copiaron los commits del PR #5 ni se modificaron `develop` o `main`.
+
+## Registro de verificación — 3 de diciembre de 2026
+
+- En un clon limpio de `feat/visualizacion-resultados`, `git diff --check origin/develop...HEAD` no reportó errores.
+- `python -m pip check` terminó con `No broken requirements found`.
+- `python -m pytest -q` en la rama individual aprobó 9 pruebas. Se registró una advertencia de `joblib/loky` por no poder detectar los núcleos físicos del entorno.
+- `npm ci`, `npm run lint` y `npm run build` terminaron correctamente. Lint conserva el aviso de `Configuracion.jsx:73`; la compilación generó un bundle de 696,50 kB y mostró el aviso de tamaño de Vite.
+- En un worktree temporal y separado se probó el contrato de visualización sobre el código del PR #5, agregando únicamente para esa simulación el registro del endpoint dentro de `create_app` y apuntando `data_root` al directorio del dataset. Las 40 pruebas combinadas pasaron; no se publicó ni se incorporó ese worktree al PR #6. La prueba HTTP confirmó que `/info` y `/resultados` reportan el mismo `artifact_set_id`, partición, hash del dataset y métricas a la precisión pública de `/info`.
+- La prueba de navegación visual de la aplicación en Chromium sigue pendiente: en la ejecución anterior Playwright no encontró su binario y la descarga del navegador fue rechazada con HTTP 403. No se reporta una prueba visual de la interfaz como completada.
+- SonarCloud aprobó el SHA `7ff1dbb06aa9b2802eac82724019a4d5d6a89d43` sin problemas nuevos. Para ese SHA no apareció una ejecución de `pull_request` con los jobs de Python y frontend; las verificaciones de esos jobs aún requieren una ejecución sobre el commit actualizado.
+
+## Paso de integración pendiente
+
+La simulación de compatibilidad no cambia el hecho de que los PR #5 y #6 siguen siendo ramas independientes. Después de que el administrador integre el PR #5, registrar `register_results_endpoint` dentro de `create_app` y pasarle el directorio real del dataset (por ejemplo, mediante `GEORISK_DATASET_DIR`). Después, actualizar esta rama desde `develop`, resolver la edición concurrente de `app.py` y repetir las pruebas HTTP y CI sobre el resultado combinado. El PR #6 se mantiene como borrador hasta verificar ese paso.
 
 Las pruebas HTTP necesitan `httpx`; `requirements-test.txt` incluye esa dependencia y CI instala el manifiesto de pruebas junto con `pytest`. El PR #5 también modifica estos archivos de CI/dependencias, por lo que deben conciliarse al actualizar `develop`.
