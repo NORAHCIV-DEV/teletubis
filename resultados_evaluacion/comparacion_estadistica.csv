@@ -1,0 +1,5 @@
+mejor_modelo,comparado_con,diferencia_f1_macro,t,p_valor,diferencia_significativa_p<0.05
+Regresión logística,Referencia (siempre 'No ocurre'),0.2107,26.1029,0.0,True
+Regresión logística,Árbol de decisión,0.0268,1.6618,0.1188,False
+Regresión logística,Random Forest anterior (prof. 10),0.014,1.957,0.0706,False
+Regresión logística,"Random Forest actual (Gini, prof. 5)",0.0104,1.8191,0.0904,False

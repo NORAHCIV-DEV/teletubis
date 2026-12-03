@@ -61,8 +61,8 @@ NOMBRES = {
     "referencia": "Referencia (siempre 'No ocurre')",
     "logistica": "Regresión logística",
     "arbol": "Árbol de decisión",
-    "rf_develop": "Random Forest (develop)",
-    "rf_gini5": "Random Forest Gini, prof. 5",
+    "rf_anterior": "Random Forest anterior (prof. 10)",
+    "rf_develop": "Random Forest actual (Gini, prof. 5)",
 }
 
 
@@ -72,16 +72,17 @@ def construir_modelos():
     - referencia: no aprende; sirve de piso para saber si los modelos aportan algo.
     - logistica: Alerta_Deslizamientos_CRISP_DM.ipynb, sección 8 (modelo base).
     - arbol: "Modelo de Arboles de Decision.md" (max_depth=5, min_samples_leaf=15).
-    - rf_develop: train_model.py de la rama develop (modelo del sistema).
-    - rf_gini5: train_model.py de la rama feat/flujo-profesional-georisk (Gini, prof. 5).
+    - rf_anterior: train_model.py antes del PR #2 (max_depth=10), modelo histórico del sistema.
+    - rf_develop: train_model.py actual de develop, desde el PR #2 (Gini, max_depth=5,
+      min_samples_split=10). Es el modelo que hoy sirve la API.
     """
     return {
         "referencia": DummyClassifier(strategy="constant", constant=0),
         "logistica": LogisticRegression(random_state=SEMILLA, max_iter=1000),
         "arbol": DecisionTreeClassifier(max_depth=5, min_samples_leaf=15, random_state=SEMILLA),
-        "rf_develop": RandomForestClassifier(n_estimators=100, max_depth=10,
-                                             random_state=SEMILLA, class_weight="balanced"),
-        "rf_gini5": RandomForestClassifier(n_estimators=100, criterion="gini", max_depth=5,
+        "rf_anterior": RandomForestClassifier(n_estimators=100, max_depth=10,
+                                              random_state=SEMILLA, class_weight="balanced"),
+        "rf_develop": RandomForestClassifier(n_estimators=100, criterion="gini", max_depth=5,
                                            min_samples_split=10, random_state=SEMILLA,
                                            class_weight="balanced"),
     }
@@ -207,8 +208,10 @@ def guardar_tablas(res, carpeta=SALIDA):
 
 def graficar(res, carpeta=SALIDA):
     """Tres gráficos: métricas medias con desviación, dispersión por pliegue y matrices de confusión."""
+    import sys
     import matplotlib
-    matplotlib.use("Agg")
+    if "matplotlib.pyplot" not in sys.modules:   # en un notebook no se cambia el motor gráfico
+        matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     carpeta = Path(carpeta)
