@@ -9,7 +9,7 @@ docker compose ps
 docker compose logs backend
 ```
 
-El backend genera B y entrena sus artefactos durante la construcción de la imagen. No se entrena en cada consulta. El frontend se sirve como compilación estática en http://localhost:5173; API y Swagger en http://localhost:8000 y http://localhost:8000/docs. Puertos publicados solo en la interfaz local. No es un despliegue de producción. Las imágenes base no están fijadas por digest; registrar sus identificadores para reproducibilidad estricta.
+El backend genera B y entrena sus artefactos durante la construcción de la imagen. No se entrena en cada consulta. El frontend se sirve como compilación estática en http://localhost:5173; API y Swagger en http://localhost:8000 y http://localhost:8000/docs. Puertos publicados solo en la interfaz local. NGINX se ejecuta como usuario sin privilegios y escucha en el puerto interno 8080; el puerto 5173 de la computadora no cambia. No es un despliegue de producción. La base NGINX se fija por digest; para reproducibilidad estricta, registrar también los identificadores de las bases de Python y Node. El contenedor Python verifica las versiones y hashes de dependencias directas y transitivas mediante `requirements-runtime-linux-py311.lock` (Python 3.11, Linux x86_64).
 
 Consultar /health (200 si bundle y segmentación coherentes; 503 si degradado). /info identifica modelo y partición; /resultados permite verificar métricas; /segmentacion describe clusters. Para detener: docker compose down.
 

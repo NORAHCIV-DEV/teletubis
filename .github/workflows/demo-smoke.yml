@@ -4,6 +4,7 @@ on:
     branches: [develop, main]
     paths:
       - Dockerfile
+      - requirements-runtime-linux-py311.lock
       - compose.yaml
       - frontend/Dockerfile
       - deployment.py

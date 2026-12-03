@@ -29,7 +29,7 @@ OUTPUT = ROOT / "evidence_professional"
 FROZEN = dict(n_estimators=100, criterion="gini", max_depth=5,
               min_samples_split=20, min_samples_leaf=10, max_features=.5,
               bootstrap=True, max_samples=None, class_weight="balanced_subsample",
-              random_state=SEED, n_jobs=1)
+              n_jobs=1)
 
 
 def metrics(y, probability, threshold):
@@ -50,7 +50,7 @@ def metrics(y, probability, threshold):
 def pipeline(params, smote):
     return Pipeline([("preprocessing", GeoRiskPreprocessor(winsorize=False)),
                      ("balance", SMOTE(random_state=SEED, k_neighbors=5) if smote else "passthrough"),
-                     ("model", RandomForestClassifier(**params))])
+                     ("model", RandomForestClassifier(random_state=SEED, **params))])
 
 
 def run(scenario):
@@ -74,7 +74,7 @@ def run(scenario):
     assert len(train)==6000 and len(audit)==2000 and len(reserved)==2000
     assert not set(train)&set(audit) and not set(train)&set(reserved) and not set(audit)&set(reserved)
     Xtr, Xte, ytr, yte = X.iloc[train], X.iloc[audit], y.iloc[train], y.iloc[audit]
-    old = dict(n_estimators=100, max_depth=10, class_weight="balanced", random_state=SEED,n_jobs=1)
+    old = dict(n_estimators=100, max_depth=10, class_weight="balanced", n_jobs=1)
     current = dict(old, max_depth=5, min_samples_split=10)
     models = {
         "historical_configuration": pipeline(old, True),
@@ -106,7 +106,7 @@ def run(scenario):
     meta=dict(scenario=scenario,protocol="complementary fixed-config experiment, 6000/2000/2000; not exact recovery of prior worktree",
               dataset_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),logical_sha256=logical_csv_sha256(path),
               python=platform.python_version(),versions={p:version(p) for p in ["numpy","pandas","scikit-learn","imbalanced-learn","scipy"]},
-              seed=SEED,frozen=FROZEN,train_ids=ids[train].tolist(),audit_ids=ids[audit].tolist(),reserved_ids=ids[reserved].tolist(),
+              seed=SEED,frozen=dict(FROZEN, random_state=SEED),train_ids=ids[train].tolist(),audit_ids=ids[audit].tolist(),reserved_ids=ids[reserved].tolist(),
               note="A and B independently generated; do not infer causality. No holdout used to select candidate.")
     (folder/"protocol.json").write_text(json.dumps(meta,indent=2),encoding="utf-8")
     print(pd.DataFrame(rows).to_string(index=False))
