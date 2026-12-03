@@ -306,3 +306,7 @@ Commits de la rama `feat/comparacion-algoritmos`, todos desde la cuenta personal
 > **Resultados:** con el protocolo común, la regresión logística tiene el mejor F1-macro medio (A 0,570; B 0,582), pero con los 10 pares y Holm ninguna diferencia entre modelos reales es significativa (la más cercana: logística − árbol en B, p ajustado 0,064). Sin SMOTE, el Random Forest pasa a ser el mejor. K = 4 es el más estable y el mejor por Calinski-Harabasz en B.
 >
 > **Evidencia:** `pytest` → 57 pruebas pasan; flujo A/B ejecutado sin errores; notebook ejecutado completo; `--verificar` reproducible en A y B. Los refinamientos del administrador (`f187f69`, `069600e`) solo cambian levemente la estabilidad de K-Means por submuestras, sin alterar las conclusiones.
+
+## Entorno de ejecución actual
+
+El workflow ejecuta el notebook con NBClient sobre Python 3.11 y conserva el notebook de origen sin cambios. La versión de scikit-learn del nuevo lock es 1.5.2. Los CSV y las salidas guardadas en commits anteriores conservan sus versiones originales; una regeneración moderna debe identificar su lock y no sustituir las cifras históricas. Los resultados previos se reproducen con su entorno y commit de referencia, solo en un entorno aislado.

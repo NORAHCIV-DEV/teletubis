@@ -39,7 +39,20 @@ jobs:
           python Dataset_10000_Bolivia_Sintetico_B.py
           python evaluacion_algoritmos.py
           python validacion_kmeans.py
-          python -m nbconvert --to notebook --execute notebooks/Evaluacion_Comparativa_AB.ipynb --output-dir=resultados_evaluacion/actual --ExecutePreprocessor.timeout=600
+          python - <<'PY'
+          from pathlib import Path
+          import nbformat
+          from nbclient import NotebookClient
+
+          source = Path("notebooks/Evaluacion_Comparativa_AB.ipynb")
+          target = Path("resultados_evaluacion/actual") / source.name
+          notebook = nbformat.read(source, as_version=4)
+          NotebookClient(
+              notebook, timeout=600, kernel_name="python3",
+              resources={"metadata": {"path": str(Path.cwd())}},
+          ).execute()
+          nbformat.write(notebook, target)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: evaluacion-ab-reproducible
