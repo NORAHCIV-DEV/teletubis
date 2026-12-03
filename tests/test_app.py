@@ -134,3 +134,24 @@ def test_http_results_match_active_scenario_b_bundle(api_bundle, tmp_path):
         assert results["metricas"]["accuracy"] == info.json()["accuracy"]
         assert round(results["metricas"]["f1_macro"], 4) == info.json()["f1_macro"]
         assert results["matriz_confusion"]["valores"] == results["metricas"]["matriz_confusion_tn_fp_fn_tp"]
+
+
+def test_http_rejects_mixed_segmentation_scenario(api_bundle):
+    path = api_bundle / "artifacts" / "kmeans_metadata.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    metadata["scenario"] = "A"
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+    with TestClient(create_app(api_bundle)) as client:
+        assert client.get("/segmentacion").status_code == 503
+        response = client.post("/predecir", json=valid_payload())
+        assert response.status_code == 200
+        assert response.json()["segmentacion"] is None
+
+
+def test_http_rejects_mixed_segmentation_dataset(api_bundle):
+    path = api_bundle / "artifacts" / "kmeans_metadata.json"
+    metadata = json.loads(path.read_text(encoding="utf-8"))
+    metadata["dataset_logical_sha256"] = "0" * 64
+    path.write_text(json.dumps(metadata), encoding="utf-8")
+    with TestClient(create_app(api_bundle)) as client:
+        assert client.get("/segmentacion").status_code == 503
