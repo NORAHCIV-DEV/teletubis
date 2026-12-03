@@ -206,9 +206,11 @@ def create_app(artifact_dir: Path | str | None = None, dataset_dir: Path | str |
             application.state.segmenter = segmenter
         except Exception:
             application.state.segmenter = None
-        yield
-        application.state.bundle = None
-        application.state.segmenter = None
+        try:
+            yield
+        finally:
+            application.state.bundle = None
+            application.state.segmenter = None
 
     application = FastAPI(title="Sistema de Alerta de Deslizamientos", lifespan=lifespan)
     application.add_middleware(
