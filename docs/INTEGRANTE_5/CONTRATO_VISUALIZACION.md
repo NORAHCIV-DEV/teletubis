@@ -16,7 +16,7 @@ La caché se limita a una respuesta por combinación de `artifact_set_id`, hash 
 
 Mientras `develop` mantenga el contrato anterior, `/resultados` puede mostrar una referencia histórica calculada con el mismo holdout 80/20 que usa `/info`; la respuesta lleva `verificado: false` y declara esa partición como legado. Si el directorio ya contiene manifiesto, métricas o partición nuevos pero la API no cargó el bundle validado, responde 503 y no reconstruye el holdout antiguo.
 
-Con el contrato del PR #5, se debe registrar `register_results_endpoint` dentro de `create_app` después de configurar el ciclo de vida que carga `application.state.bundle`, usando el directorio del dataset del manifiesto. En esta ruta de bundle el resultado lleva `verificado: true`. El PR #5 continúa siendo una dependencia de integración: sus commits no se incorporan a esta contribución individual.
+El contrato del PR #5 ya está integrado en `develop`. `create_app` registra `register_results_endpoint` después de declarar los endpoints de la API y usa el bundle que el ciclo de vida carga en `application.state.bundle`. El directorio del dataset se configura con `dataset_dir` o `GEORISK_DATASET_DIR`. En esta ruta, `/resultados` utiliza los IDs de evaluación guardados y devuelve `verificado: true`.
 
 ## Interpretación y límites
 
@@ -36,9 +36,9 @@ La interfaz React compila y pasa lint salvo una advertencia preexistente en `Con
 
 ## Estado de publicación
 
-La rama local `feat/visualizacion-resultados` sigue la rama remota con el mismo nombre y parte de `develop`. El PR #6 está abierto como borrador hacia `develop`; no se fusionó. El último SHA publicado antes de esta actualización fue `7ff1dbb06aa9b2802eac82724019a4d5d6a89d43`. La cuenta que figura como autora en GitHub es `ejuanangel31-coder`; el historial publicado asocia esa cuenta con `ejuanangel31@gmail.com`.
+El PR #5 se integró en `develop` mediante el commit `0fd6a891da95c7b593ba7829001e83165ce7e56b`. El PR #6 sigue abierto como borrador hacia `develop`; la integración con el bundle está preparada en la rama y debe publicarse y comprobarse en GitHub Actions antes de fusionarlo. La cuenta que figura como autora en GitHub es `ejuanangel31-coder`; el historial publicado asocia esa cuenta con `ejuanangel31@gmail.com`.
 
-El PR #5 (`fix/preprocesamiento-datos`, SHA revisado `07ce696289a5546c74e44e6f7d2d62b41ceda7ac`) continúa abierto. El administrador `NORAHCIV-DEV` fue solicitado como revisor del PR #6. No se copiaron los commits del PR #5 ni se modificaron `develop` o `main`.
+El administrador `NORAHCIV-DEV` fue solicitado como revisor del PR #6. La integración conserva los commits del PR #5 como parte de `develop`; la contribución del Integrante 5 queda limitada a visualización, su endpoint, documentación y la conexión necesaria en la API.
 
 ## Registro de verificación — 3 de diciembre de 2026
 
@@ -46,12 +46,12 @@ El PR #5 (`fix/preprocesamiento-datos`, SHA revisado `07ce696289a5546c74e44e6f7d
 - `python -m pip check` terminó con `No broken requirements found`.
 - `python -m pytest -q` en la rama individual aprobó 9 pruebas. Se registró una advertencia de `joblib/loky` por no poder detectar los núcleos físicos del entorno.
 - `npm ci`, `npm run lint` y `npm run build` terminaron correctamente. Lint conserva el aviso de `Configuracion.jsx:73`; la compilación generó un bundle de 696,50 kB y mostró el aviso de tamaño de Vite.
-- En un worktree temporal y separado se probó el contrato de visualización sobre el código del PR #5, agregando únicamente para esa simulación el registro del endpoint dentro de `create_app` y apuntando `data_root` al directorio del dataset. Las 40 pruebas combinadas pasaron; no se publicó ni se incorporó ese worktree al PR #6. La prueba HTTP confirmó que `/info` y `/resultados` reportan el mismo `artifact_set_id`, partición, hash del dataset y métricas a la precisión pública de `/info`.
+- En la rama integrada localmente, `python -m pytest -q` aprobó 40 pruebas. La prueba HTTP confirmó que `/info` y `/resultados` reportan el mismo `artifact_set_id`, partición, hash del dataset y métricas a la precisión pública de `/info`.
 - La prueba de navegación visual de la aplicación en Chromium sigue pendiente: en la ejecución anterior Playwright no encontró su binario y la descarga del navegador fue rechazada con HTTP 403. No se reporta una prueba visual de la interfaz como completada.
-- SonarCloud aprobó el SHA `7ff1dbb06aa9b2802eac82724019a4d5d6a89d43` sin problemas nuevos. En el commit posterior `8d63a0d14f3904145f39cda00a8776c77d195fdd`, GitHub registró el run de `push` #47134941818 como fallido con cero jobs; la consulta de eventos `pull_request` no devolvió ejecuciones. Por ello, GitHub Actions todavía no aporta un resultado de los jobs Python y frontend para el SHA actual. El fallo no contiene salida de jobs que permita atribuirlo a una prueba o a la compilación.
+- SonarCloud aprobó el SHA anterior `7ff1dbb06aa9b2802eac82724019a4d5d6a89d43`. En los dos commits de documentación posteriores, GitHub registró runs de `push` fallidos con cero jobs; no hubo salida de los jobs Python/frontend. La rama integrada local todavía necesita una ejecución válida de GitHub Actions.
 
-## Paso de integración pendiente
+## Cierre de integración y verificación pendiente
 
-La simulación de compatibilidad no cambia el hecho de que los PR #5 y #6 siguen siendo ramas independientes. Después de que el administrador integre el PR #5, registrar `register_results_endpoint` dentro de `create_app` y pasarle el directorio real del dataset (por ejemplo, mediante `GEORISK_DATASET_DIR`). Después, actualizar esta rama desde `develop`, resolver la edición concurrente de `app.py` y repetir las pruebas HTTP y CI sobre el resultado combinado. El PR #6 se mantiene como borrador hasta verificar ese paso.
+La compatibilidad con el escenario B se probó contra el bundle real generado por los tests del PR #5. Falta publicar la resolución de conflictos en la rama `feat/visualizacion-resultados`, conseguir que GitHub Actions ejecute los dos jobs en el último SHA y, si pasan, fusionar el PR #6 en `develop`.
 
 Las pruebas HTTP necesitan `httpx`; `requirements-test.txt` incluye esa dependencia y CI instala el manifiesto de pruebas junto con `pytest`. El PR #5 también modifica estos archivos de CI/dependencias, por lo que deben conciliarse al actualizar `develop`.
