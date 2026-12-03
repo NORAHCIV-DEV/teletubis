@@ -202,9 +202,10 @@ def test_quality_report_records_distinct_outliers_and_affected_rows():
 
 
 def test_preprocess_file_writes_b_scenario_and_dataset_hash(tmp_path):
+    from Dataset_10000_Bolivia_Sintetico_B import write_dataset
+    write_dataset(tmp_path, n_records=40, seed=11)
     source = tmp_path / "Dataset_10000_Bolivia_Sintetico_B.csv"
-    dataset(40).to_csv(source, index=False)
-    report = preprocess_file(source, tmp_path / "clean.csv", tmp_path / "quality.json")
+    report = preprocess_file(source, tmp_path / "clean.csv", tmp_path / "quality.json", scenario="B")
     saved = json.loads((tmp_path / "quality.json").read_text(encoding="utf-8"))
     assert report["scenario"] == saved["scenario"] == "B"
     assert saved["dataset_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()

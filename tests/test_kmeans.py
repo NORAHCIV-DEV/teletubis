@@ -21,7 +21,7 @@ def sample(rows=60):
 def test_train_persists_and_predicts(tmp_path):
     dataset = tmp_path / "data.csv"
     sample().to_csv(dataset, index=False)
-    metadata = train(dataset, tmp_path / "artifacts", k_max=4, target_k=4)
+    metadata = train(dataset, tmp_path / "artifacts", k_max=4, target_k=4, scenario="A")
     assert metadata["selected_k"] == 4
     assert len(metadata["segments"]) == 4
     assert metadata["silhouette"] > 0
@@ -36,7 +36,7 @@ def test_train_persists_and_predicts(tmp_path):
 def test_train_does_not_require_target_labels(tmp_path):
     dataset = tmp_path / "without-label.csv"
     sample().drop(columns=["deslizamiento_ocurrido", "indice_riesgo_deslizamiento"]).to_csv(dataset, index=False)
-    metadata = train(dataset, tmp_path / "unsupervised", k_min=4, k_max=4, target_k=4)
+    metadata = train(dataset, tmp_path / "unsupervised", k_min=4, k_max=4, target_k=4, scenario="A")
     assert metadata["label_dependency"] is False
     assert metadata["records"] == 60
 
@@ -45,11 +45,11 @@ def test_rejects_missing_columns(tmp_path):
     dataset = tmp_path / "bad.csv"
     pd.DataFrame({"humedad_pct": range(20)}).to_csv(dataset, index=False)
     with pytest.raises(ValueError, match="Faltan columnas"):
-        train(dataset, tmp_path / "artifacts")
+        train(dataset, tmp_path / "artifacts", scenario="A")
 
 
 def test_rejects_insufficient_data(tmp_path):
     dataset = tmp_path / "small.csv"
     sample(5).to_csv(dataset, index=False)
     with pytest.raises(ValueError, match="al menos 10"):
-        train(dataset, tmp_path / "artifacts")
+        train(dataset, tmp_path / "artifacts", scenario="A")

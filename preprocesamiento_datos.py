@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import argparse
 import json
 import unicodedata
 from pathlib import Path
@@ -357,15 +358,63 @@ class GeoRiskPreprocessor(BaseEstimator, TransformerMixin):
         return np.asarray(self.feature_names_, dtype=object)
 
 
-def preprocess_file(input_path: Path, output_path: Path, report_path: Path) -> dict[str, Any]:
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def logical_csv_sha256(path: Path) -> str:
+    """Firma estable del CSV UTF-8, independiente de LF o CRLF."""
+    normalized = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return hashlib.sha256(normalized).hexdigest()
+
+
+def verify_scenario_dataset(input_path: Path, scenario: str) -> dict[str, Any] | None:
+    """Verifica el manifiesto de B; A requiere selección explícita por CLI."""
+    if scenario not in {"A", "B"}:
+        raise ValueError("El escenario debe ser A o B explícitamente.")
+    if not input_path.exists():
+        generation = "python Dataset_10000_Bolivia_Sintetico_B.py" if scenario == "B" else "python Dataset_10000_Bolivia_Sintetico.py"
+        raise FileNotFoundError(f"No existe el dataset del escenario {scenario}: {input_path}. Genéralo con {generation}")
+    if scenario == "A":
+        sidecar = input_path.parent / "manifest_scenario_b.json"
+        if sidecar.is_file():
+            manifest = json.loads(sidecar.read_text(encoding="utf-8"))
+            if manifest.get("dataset_file") == input_path.name and manifest.get("scenario") == "B":
+                raise ValueError("El manifiesto identifica este archivo como escenario B, pero se solicitó A.")
+        return None
+    sidecar = input_path.parent / "manifest_scenario_b.json"
+    if not sidecar.exists():
+        raise FileNotFoundError(
+            f"Falta {sidecar.name}; vuelve a generar B con python Dataset_10000_Bolivia_Sintetico_B.py"
+        )
+    manifest = json.loads(sidecar.read_text(encoding="utf-8"))
+    if manifest.get("scenario") != "B" or manifest.get("dataset_file") != input_path.name:
+        raise ValueError("El manifiesto del dataset no identifica el escenario B solicitado.")
+    physical = sha256_file(input_path)
+    logical = logical_csv_sha256(input_path)
+    expected_physical = manifest.get("dataset_sha256")
+    expected_logical = manifest.get("dataset_logical_sha256", expected_physical)
+    if physical != expected_physical and logical != expected_logical:
+        raise ValueError("El CSV B no coincide con los hashes físico ni lógico del manifiesto.")
+    return manifest
+
+
+def preprocess_file(input_path: Path, output_path: Path, report_path: Path,
+                    *, scenario: str) -> dict[str, Any]:
+    generator_manifest = verify_scenario_dataset(input_path, scenario)
     raw = pd.read_csv(input_path)
-    scenario = "B" if input_path.stem.endswith("_B") else "A"
     generator = "scenario-b-coherent-rain-v1" if scenario == "B" else "original-scenario-a"
     cleaned, report = validate_and_clean_dataset(
         raw, dataset_path=input_path, scenario=scenario, generator_version=generator
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    cleaned.to_csv(output_path, index=False)
+    with output_path.open("w", encoding="utf-8", newline="") as handle:
+        cleaned.to_csv(handle, index=False, lineterminator="\n")
+    report["dataset_logical_sha256"] = logical_csv_sha256(input_path)
+    if generator_manifest is not None:
+        report["generator_manifest_sha256"] = sha256_file(
+            input_path.parent / "manifest_scenario_b.json"
+        )
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return report
@@ -373,11 +422,21 @@ def preprocess_file(input_path: Path, output_path: Path, report_path: Path) -> d
 
 if __name__ == "__main__":
     root = Path(__file__).resolve().parent
-    input_file = root / "Dataset_10000_Bolivia_Sintetico_B.csv"
-    if not input_file.exists():
-        input_file = root / "Dataset_10000_Bolivia_Sintetico.csv"
-    report = preprocess_file(input_file, root / "Dataset_10000_Bolivia_Sintetico_limpio.csv",
-                             root / "reporte_calidad_datos.json")
+    parser = argparse.ArgumentParser(description="Validación determinista y reporte del dataset")
+    parser.add_argument("--scenario", choices=["A", "B"], required=True)
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    scenario = args.scenario
+    source = args.input or root / (
+        "Dataset_10000_Bolivia_Sintetico_B.csv" if scenario == "B"
+        else "Dataset_10000_Bolivia_Sintetico.csv"
+    )
+    suffix = "_B" if scenario == "B" else ""
+    destination = args.output or root / f"Dataset_10000_Bolivia_Sintetico{suffix}_limpio.csv"
+    report_path = args.report or root / f"reporte_calidad_datos{suffix}.json"
+    report = preprocess_file(source, destination, report_path, scenario=scenario)
     print(json.dumps({key: report[key] for key in (
         "scenario", "registros_originales", "registros_finales", "filas_eliminadas",
         "coherencia_precipitaciones_antes", "coherencia_precipitaciones_despues_integridad",

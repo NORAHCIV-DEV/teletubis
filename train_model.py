@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import argparse
 import json
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+import platform
 from typing import Any
 
 import joblib
@@ -18,9 +20,15 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedGroupKFold
 
-from preprocesamiento_datos import FEATURES, ID_COLUMN, TARGET, GeoRiskPreprocessor, validate_and_clean_dataset
+from preprocesamiento_datos import (
+    FEATURES, ID_COLUMN, TARGET, GeoRiskPreprocessor, logical_csv_sha256,
+    validate_and_clean_dataset, verify_scenario_dataset,
+)
 
-DATASET = "Dataset_10000_Bolivia_Sintetico_B.csv"
+DATASET_FILES = {
+    "A": "Dataset_10000_Bolivia_Sintetico.csv",
+    "B": "Dataset_10000_Bolivia_Sintetico_B.csv",
+}
 RANDOM_STATE = 42
 TEST_SPLIT_ID = "stratified_group_kfold_5_seed_42_fold_0"
 DEFAULT_WINSORIZATION = False
@@ -84,11 +92,23 @@ def _package_version(name: str) -> str | None:
         return None
 
 
-def entrenar_y_guardar(dataset_path=DATASET, output_dir=".") -> dict[str, Any]:
+def entrenar_y_guardar(dataset_path=None, output_dir=".", *, scenario: str) -> dict[str, Any]:
+    if dataset_path is None:
+        dataset_path = Path(__file__).resolve().parent / DATASET_FILES.get(scenario, "")
     dataset_path, output_dir = Path(dataset_path), Path(output_dir)
+    if scenario not in {"A", "B"}:
+        raise ValueError("Indica scenario='A' o scenario='B'; la selección automática está desactivada.")
+    generator_manifest = verify_scenario_dataset(dataset_path, scenario)
     output_dir.mkdir(parents=True, exist_ok=True)
     raw = pd.read_csv(dataset_path)
-    scenario = "B" if dataset_path.stem.endswith("_B") else "A"
+    if generator_manifest is not None:
+        if int(generator_manifest.get("records", -1)) != len(raw):
+            raise ValueError("El número de filas del CSV no coincide con el manifiesto del escenario B.")
+        if generator_manifest.get("columns") != raw.columns.tolist():
+            raise ValueError("El orden o esquema de columnas no coincide con el manifiesto B.")
+        raw_labels = {str(k): int(v) for k, v in raw[TARGET].value_counts().sort_index().items()}
+        if generator_manifest.get("label_distribution") != raw_labels:
+            raise ValueError("La distribución de etiquetas del CSV no coincide con el manifiesto B.")
     generator_version = "scenario-b-coherent-rain-v1" if scenario == "B" else "original-scenario-a"
     df, quality = validate_and_clean_dataset(
         raw, dataset_path=dataset_path, scenario=scenario, generator_version=generator_version
@@ -171,9 +191,31 @@ def entrenar_y_guardar(dataset_path=DATASET, output_dir=".") -> dict[str, Any]:
     quality_path = output_dir / "reporte_calidad_datos.json"
     quality_path.write_text(json.dumps(quality, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    artifact_hashes = {
+        name: _sha256(output_dir / name) for name in [
+            "modelo_deslizamientos.joblib", "preprocesador_deslizamientos.joblib",
+            "scaler.joblib", "columnas_modelo.joblib",
+        ]
+    }
+    dataset_sha256 = _sha256(dataset_path)
+    dataset_logical_sha = logical_csv_sha256(dataset_path)
+    run_identity = {
+        "dataset_sha256": dataset_sha256,
+        "dataset_logical_sha256": dataset_logical_sha,
+        "partition_id": TEST_SPLIT_ID,
+        "predictor_order": preprocessor.get_feature_names_out().tolist(),
+        "artifact_sha256": artifact_hashes,
+    }
+    artifact_set_id = hashlib.sha256(
+        json.dumps(run_identity, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    partition["artifact_set_id"] = artifact_set_id
     metrics = candidates["sin_winsorizacion"]["metricas"]
     metrics_report = {
-        "scenario": scenario, "dataset_sha256": _sha256(dataset_path),
+        "artifact_set_id": artifact_set_id,
+        "scenario": scenario, "dataset_sha256": dataset_sha256,
+        "dataset_logical_sha256": dataset_logical_sha,
+        "predictor_order": preprocessor.get_feature_names_out().tolist(),
         "records": len(df), "label_distribution": labels,
         "selected_strategy": "sin_winsorizacion",
         "selection_rule": "Fijada a priori para preservar extremos plausibles; el holdout no se usó para escoger estrategia.",
@@ -187,9 +229,14 @@ def entrenar_y_guardar(dataset_path=DATASET, output_dir=".") -> dict[str, Any]:
     split_path = output_dir / "particion_evaluacion.json"
     split_path.write_text(json.dumps(partition, ensure_ascii=False, indent=2), encoding="utf-8")
     manifest = {
+        "artifact_schema_version": 2,
+        "artifact_set_id": artifact_set_id,
         "scenario": scenario, "generator_version": generator_version,
         "generator_file": "Dataset_10000_Bolivia_Sintetico_B.py" if scenario == "B" else "Dataset_10000_Bolivia_Sintetico.py",
-        "dataset_file": dataset_path.name, "dataset_sha256": _sha256(dataset_path),
+        "dataset_file": dataset_path.name, "dataset_sha256": dataset_sha256,
+        "dataset_logical_sha256": dataset_logical_sha,
+        "generator_manifest_sha256": _sha256(dataset_path.parent / "manifest_scenario_b.json")
+        if generator_manifest is not None else None,
         "seed": RANDOM_STATE, "records": len(df),
         "predictor_order": preprocessor.get_feature_names_out().tolist(),
         "label_distribution": labels, "partition_id": TEST_SPLIT_ID,
@@ -200,14 +247,13 @@ def entrenar_y_guardar(dataset_path=DATASET, output_dir=".") -> dict[str, Any]:
             "categorical_modes": preprocessor.categorical_modes_,
             "quantile_bounds": preprocessor.quantile_bounds_,
         },
-        "versions": {name: _package_version(name) for name in
-                     ["python", "pandas", "numpy", "scikit-learn", "imbalanced-learn"]},
-        "artifact_sha256": {
-            name: _sha256(output_dir / name) for name in [
-                "modelo_deslizamientos.joblib", "preprocesador_deslizamientos.joblib",
-                "scaler.joblib", "columnas_modelo.joblib",
-            ]
-        },
+        "versions": {"python": platform.python_version(), **{
+            name: _package_version(name) for name in
+            ["pandas", "numpy", "scikit-learn", "imbalanced-learn"]
+        }},
+        "artifact_sha256": artifact_hashes,
+        "metrics_sha256": _sha256(metrics_path),
+        "partition_sha256": _sha256(split_path),
         "metrics_file": metrics_path.name, "quality_report_file": quality_path.name,
     }
     (output_dir / "manifiesto_entrenamiento.json").write_text(
@@ -227,7 +273,10 @@ def entrenar_y_guardar(dataset_path=DATASET, output_dir=".") -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    dataset = Path(DATASET)
-    if not dataset.exists():
-        dataset = Path("Dataset_10000_Bolivia_Sintetico.csv")
-    entrenar_y_guardar(dataset)
+    parser = argparse.ArgumentParser(description="Entrena Random Forest para un escenario explícito.")
+    parser.add_argument("--scenario", choices=["A", "B"], required=True)
+    parser.add_argument("--dataset", type=Path)
+    parser.add_argument("--output-dir", type=Path, default=Path("."))
+    args = parser.parse_args()
+    dataset = args.dataset or Path(__file__).resolve().parent / DATASET_FILES[args.scenario]
+    entrenar_y_guardar(dataset, args.output_dir, scenario=args.scenario)

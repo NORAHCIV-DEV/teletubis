@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from Dataset_10000_Bolivia_Sintetico_B import generate_dataset
+from Dataset_10000_Bolivia_Sintetico_B import generate_dataset, write_dataset
 from train_model import entrenar_y_guardar
 
 ROOT = Path(__file__).resolve().parent
@@ -44,16 +44,16 @@ def main() -> None:
         subprocess.run([sys.executable, str(ROOT / "Dataset_10000_Bolivia_Sintetico.py")],
                        cwd=work, check=True, capture_output=True, text=True)
         frame_a = pd.read_csv(work / "Dataset_10000_Bolivia_Sintetico.csv")
-        frame_b = generate_dataset(seed=42)
         path_b = work / "Dataset_10000_Bolivia_Sintetico_B.csv"
-        frame_b.to_csv(path_b, index=False)
+        write_dataset(work, seed=42)
+        frame_b = pd.read_csv(path_b)
         metrics, sensitivity = {}, {}
         for name, frame, path in (
             ("A", frame_a, work / "Dataset_10000_Bolivia_Sintetico.csv"),
             ("B", frame_b, path_b),
         ):
             out = work / f"artifacts_{name}"
-            metrics[name] = entrenar_y_guardar(path, out)
+            metrics[name] = entrenar_y_guardar(path, out, scenario=name)
             sensitivity[name] = json.loads((out / "metricas_evaluacion.json").read_text(encoding="utf-8"))["winsorization_sensitivity"]
         s_a, s_b = _summary(frame_a), _summary(frame_b)
         lines = [

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,9 @@ import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
-from preprocesamiento_datos import NUMERIC_LIMITS
+from preprocesamiento_datos import (
+    NUMERIC_LIMITS, logical_csv_sha256, verify_scenario_dataset,
+)
 
 FEATURES = ["precipitacion_24h_mm", "precipitacion_3d_mm", "precipitacion_7d_mm",
             "pendiente_grados", "elevacion_m", "humedad_pct"]
@@ -100,8 +103,16 @@ def _names(profiles: list[dict[str, Any]]) -> dict[int, dict[str, str]]:
 
 
 def train(dataset_path: Path, artifact_dir: Path, k_min: int = 2, k_max: int = 6,
-          target_k: int = 4) -> dict[str, Any]:
+          target_k: int = 4, *, scenario: str) -> dict[str, Any]:
+    if scenario not in {"A", "B"}:
+        raise ValueError("Indica scenario='A' o scenario='B' explícitamente.")
+    generator_manifest = verify_scenario_dataset(Path(dataset_path), scenario)
     raw = pd.read_csv(dataset_path)
+    if generator_manifest is not None:
+        if int(generator_manifest.get("records", -1)) != len(raw):
+            raise ValueError("El número de filas del CSV no coincide con el manifiesto B.")
+        if generator_manifest.get("columns") != raw.columns.tolist():
+            raise ValueError("El esquema del CSV no coincide con el manifiesto B.")
     clean = _prepare(raw)
     scaler = StandardScaler()
     scaled = scaler.fit_transform(clean)
@@ -134,6 +145,9 @@ def train(dataset_path: Path, artifact_dir: Path, k_min: int = 2, k_max: int = 6
     trained_at = datetime.now(timezone.utc).isoformat()
     metadata = {"version": trained_at.replace(":", "").replace("-", ""),
                 "algorithm": "KMeans", "trained_at": trained_at, "dataset": dataset_path.name,
+                "scenario": scenario,
+                "dataset_sha256": hashlib.sha256(Path(dataset_path).read_bytes()).hexdigest(),
+                "dataset_logical_sha256": logical_csv_sha256(Path(dataset_path)),
                 "records": int(len(clean)), "features": FEATURES, "selected_k": target_k,
                 "dataset_origin": {
                     "tipo": "sintetico",

@@ -13,6 +13,27 @@ artifacts/
 # Datasets grandes
 Dataset_10000_Bolivia_Sintetico.csv
 Dataset_10000_Bolivia_Sintetico_limpio.csv
+Dataset_10000_Bolivia_Sintetico_B.csv
+Dataset_10000_Bolivia_Sintetico_B_limpio.csv
+Dataset_10000_Bolivia_Sintetico_limpio.csv
+reporte_calidad_datos*.json
+manifest_scenario_b.json
+metricas_evaluacion.json
+particion_evaluacion.json
+manifiesto_entrenamiento.json
+reporte_calidad_datos.json
+training/
+training_*/
+train_output/
+salidas_entrenamiento/
+runs/
+tmp_manifest*.json
+*.tmp
+*.local
+.coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Jupyter
 .ipynb_checkpoints/

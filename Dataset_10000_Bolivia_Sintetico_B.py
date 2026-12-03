@@ -83,7 +83,11 @@ def write_dataset(root: Path, n_records: int = N_RECORDS, seed: int = SEED) -> d
     root.mkdir(parents=True, exist_ok=True)
     dataset_path = root / OUTPUT
     df = generate_dataset(n_records, seed)
-    df.to_csv(dataset_path, index=False)
+    # newline="" evita la conversión automática a CRLF en Windows; se usa UTF-8/LF.
+    with dataset_path.open("w", encoding="utf-8", newline="") as handle:
+        df.to_csv(handle, index=False, lineterminator="\n")
+    dataset_bytes = dataset_path.read_bytes()
+    logical_dataset_bytes = dataset_bytes.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
     script_path = Path(__file__).resolve()
     manifest = {
         "scenario": "B",
@@ -92,7 +96,10 @@ def write_dataset(root: Path, n_records: int = N_RECORDS, seed: int = SEED) -> d
         "generator_git_commit": _git_commit(script_path),
         "generator_sha256": hashlib.sha256(script_path.read_bytes()).hexdigest(),
         "dataset_file": dataset_path.name,
-        "dataset_sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest(),
+        "dataset_sha256": hashlib.sha256(dataset_bytes).hexdigest(),
+        "dataset_logical_sha256": hashlib.sha256(logical_dataset_bytes).hexdigest(),
+        "csv_encoding": "UTF-8",
+        "csv_line_ending": "LF",
         "seed": seed,
         "records": int(len(df)),
         "columns": df.columns.tolist(),

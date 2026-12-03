@@ -27,7 +27,7 @@ def test_entrenamiento_gini_genera_artefactos_y_metricas(tmp_path):
     salida = tmp_path / "artefactos"
     pd.DataFrame(filas).to_csv(dataset, index=False)
 
-    metricas = entrenar_y_guardar(dataset, salida)
+    metricas = entrenar_y_guardar(dataset, salida, scenario="A")
 
     assert metricas["criterio"] == "gini"
     assert metricas["max_depth"] == 5
