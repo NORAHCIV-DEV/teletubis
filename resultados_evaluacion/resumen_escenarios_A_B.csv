@@ -1,0 +1,11 @@
+escenario,modelo,f1_macro_cv,recall_cv,roc_auc_cv,f1_macro_prueba,falsos_negativos_prueba,positivos_prueba
+A,Referencia (siempre 'No ocurre'),0.3597,0.0,0.5,0.3598,876,876
+A,Regresión logística,0.5704,0.5512,0.604,0.5789,392,876
+A,Árbol de decisión,0.5436,0.6091,0.5757,0.5761,464,876
+A,Random Forest histórico (prof. 10),0.5564,0.553,0.5862,0.5696,413,876
+A,"Random Forest config. actual (Gini, prof. 5)",0.56,0.579,0.5962,0.5759,383,876
+B,Referencia (siempre 'No ocurre'),0.366,0.0,0.5,0.3659,846,846
+B,Regresión logística,0.5822,0.5425,0.6191,0.5823,392,846
+B,Árbol de decisión,0.5639,0.5711,0.5919,0.5671,385,846
+B,Random Forest histórico (prof. 10),0.568,0.5408,0.6004,0.5528,409,846
+B,"Random Forest config. actual (Gini, prof. 5)",0.5773,0.5621,0.6115,0.564,384,846

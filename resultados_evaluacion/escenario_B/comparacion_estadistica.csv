@@ -1,0 +1,5 @@
+mejor_modelo,comparado_con,diferencia_f1_macro,ic95_inf,ic95_sup,diferencia_estandarizada,t,gl,p_valor,p_holm,p_holm_texto,diferencia_significativa_holm_0.05
+Regresión logística,Referencia (siempre 'No ocurre'),0.2162,0.2037,0.2287,20.8143,36.988,14,2.30225e-15,9.20902e-15,"< 0,001",True
+Regresión logística,Árbol de decisión,0.0183,0.005,0.0316,1.6586,2.9475,14,0.0105985,0.0317954,"0,032",True
+Regresión logística,Random Forest histórico (prof. 10),0.0142,0.0018,0.0267,1.3784,2.4495,14,0.0280695,0.056139,"0,056",False
+Regresión logística,"Random Forest config. actual (Gini, prof. 5)",0.0049,-0.0069,0.0167,0.5002,0.8888,14,0.389109,0.389109,"0,389",False

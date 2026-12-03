@@ -1,0 +1,5 @@
+cluster,nombre,cantidad,precipitacion_24h_mm,precipitacion_3d_mm,precipitacion_7d_mm,pendiente_grados,elevacion_m,humedad_pct,tasa_deslizamiento_pct
+0,Lluvia reciente de alta intensidad,1552,40.25,83.92,222.16,30.87,2804.89,59.52,43.0
+1,Altiplano de gran elevacion,3697,9.82,36.67,155.29,29.78,3881.9,60.49,39.6
+2,Valles de menor elevacion,3789,10.4,38.26,158.48,30.0,1610.86,59.4,39.0
+3,Saturacion por lluvia acumulada,962,12.94,41.34,723.13,30.66,2779.45,60.13,64.2

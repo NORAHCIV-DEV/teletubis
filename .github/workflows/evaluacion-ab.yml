@@ -1,0 +1,60 @@
+name: Evaluacion experimental A B
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - evaluacion_algoritmos.py
+      - preprocesamiento_datos.py
+      - Dataset_10000_Bolivia_Sintetico.py
+      - Dataset_10000_Bolivia_Sintetico_B.py
+      - Evaluacion_Comparativa_Algoritmos.ipynb
+      - docs/INTEGRANTE_4/INFORME_INTEGRANTE_4_EVALUACION.md
+      - validacion_kmeans.py
+      - notebooks/Evaluacion_Comparativa_AB.ipynb
+      - .github/workflows/evaluacion-ab.yml
+      - "requirements*.txt"
+      - "requirements*.lock"
+permissions:
+  contents: read
+jobs:
+  evidencia-ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-evaluacion-linux-py311.lock
+      - run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-evaluacion-linux-py311.lock
+          python -m pip check
+      - run: |
+          python Dataset_10000_Bolivia_Sintetico.py
+          python Dataset_10000_Bolivia_Sintetico_B.py
+          python evaluacion_algoritmos.py
+          python validacion_kmeans.py
+          python - <<'PY'
+          from pathlib import Path
+          import nbformat
+          from nbclient import NotebookClient
+
+          source = Path("notebooks/Evaluacion_Comparativa_AB.ipynb")
+          target = Path("resultados_evaluacion/actual") / source.name
+          notebook = nbformat.read(source, as_version=4)
+          NotebookClient(
+              notebook, timeout=600, kernel_name="python3",
+              resources={"metadata": {"path": str(Path.cwd())}},
+          ).execute()
+          nbformat.write(notebook, target)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evaluacion-ab-reproducible
+          path: resultados_evaluacion/actual
+          if-no-files-found: error
