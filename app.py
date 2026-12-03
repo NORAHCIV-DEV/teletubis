@@ -18,6 +18,7 @@ from sklearn.ensemble import RandomForestClassifier
 
 from kmeans_service import Segmenter
 from preprocesamiento_datos import GeoRiskPreprocessor
+from visualizacion import register_results_endpoint
 
 API_VERSION = "1.0.0"
 BASE_DIR = Path(__file__).resolve().parent
@@ -188,8 +189,9 @@ def clasificar(porcentaje: float) -> dict[str, Any]:
     raise ValueError("El porcentaje de riesgo debe estar entre 0 y 100.")
 
 
-def create_app(artifact_dir: Path | str | None = None) -> FastAPI:
+def create_app(artifact_dir: Path | str | None = None, dataset_dir: Path | str | None = None) -> FastAPI:
     root = Path(artifact_dir or ARTIFACT_DIR)
+    dataset_root = Path(dataset_dir or os.environ.get("GEORISK_DATASET_DIR", BASE_DIR))
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
@@ -265,6 +267,7 @@ def create_app(artifact_dir: Path | str | None = None) -> FastAPI:
             "artifact_set_id": manifest["artifact_set_id"],
         }
 
+    register_results_endpoint(application, data_root=dataset_root)
     return application
 
 

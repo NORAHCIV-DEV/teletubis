@@ -118,3 +118,19 @@ def test_startup_rejects_missing_or_incompatible_manifests(api_bundle, tmp_path)
     with pytest.raises(ArtifactCompatibilityError, match="modificada o está obsoleta"):
         with TestClient(create_app(stale_metrics)):
             pass
+
+
+def test_http_results_match_active_scenario_b_bundle(api_bundle, tmp_path):
+    with TestClient(create_app(api_bundle, dataset_dir=tmp_path)) as client:
+        info = client.get("/info")
+        response = client.get("/resultados")
+        assert info.status_code == response.status_code == 200
+        results = response.json()
+        origin = results["origen"]
+        assert results["verificado"] is True
+        assert origin["artifact_set_id"] == info.json()["artifact_set_id"]
+        assert origin["partition_id"] == info.json()["partition_id"]
+        assert origin["dataset_sha256"] == info.json()["dataset_sha256"]
+        assert results["metricas"]["accuracy"] == info.json()["accuracy"]
+        assert round(results["metricas"]["f1_macro"], 4) == info.json()["f1_macro"]
+        assert results["matriz_confusion"]["valores"] == results["metricas"]["matriz_confusion_tn_fp_fn_tp"]

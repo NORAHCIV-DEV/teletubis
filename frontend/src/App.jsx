@@ -11,6 +11,7 @@ import MapaZonas from './components/MapaZonas';
 import Historial from './components/Historial';
 import Configuracion from './components/Configuracion';
 import Segmentacion from './components/Segmentacion';
+import Resultados from './components/Resultados';
 
 const API_URL = 'http://localhost:8000/predecir';
 
@@ -114,6 +115,7 @@ function App() {
     { id: 'mapa',      label: 'Mapa de Zonas',  icon: MapIcon },
     { id: 'historial', label: 'Historial',       icon: History, badge: historialCompleto.length || null },
     { id: 'segmentacion', label: 'IA / K-Means', icon: BrainCircuit },
+    { id: 'resultados', label: 'Resultados', icon: Activity },
     { id: 'config',    label: 'Configuración',   icon: Settings },
   ];
 
@@ -317,6 +319,8 @@ function App() {
         )}
 
         {moduloActivo === 'segmentacion' && <Segmentacion segmentoActual={result?.segmentacion} />}
+
+        {moduloActivo === 'resultados' && <Resultados />}
 
         {/* ── CONFIGURACIÓN ── */}
         {moduloActivo === 'config' && (
