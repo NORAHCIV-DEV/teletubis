@@ -26,7 +26,8 @@ Importante:
   - La ocurrencia de deslizamiento NO participa en el ajuste; solo se usa después para describir.
 
 Uso (desde la carpeta del proyecto):
-    python validacion_kmeans.py      # genera resultados_evaluacion/actual/A|B/kmeans_*
+    python validacion_kmeans.py                # A y B -> resultados_evaluacion/escenario_A|B/kmeans_*
+    python validacion_kmeans.py --scenario B   # solo B -> resultados_evaluacion/actual/B/
 """
 import argparse
 import runpy
@@ -50,7 +51,7 @@ from kmeans_service import FEATURES, _names, _prepare
 from preprocesamiento_datos import verify_scenario_dataset
 
 SEMILLA = 42
-SALIDA = Path("resultados_evaluacion") / "actual"
+SALIDA = "resultados_evaluacion"
 ESCENARIOS = {"A": ("Dataset_10000_Bolivia_Sintetico.csv", "Dataset_10000_Bolivia_Sintetico.py"),
               "B": ("Dataset_10000_Bolivia_Sintetico_B.csv", "Dataset_10000_Bolivia_Sintetico_B.py")}
 K_SISTEMA = 4                      # el K que usa train_kmeans.py
@@ -111,13 +112,12 @@ def estabilidad_submuestras(datos, ks=range(2, 7), repeticiones=20, fraccion=0.8
     `datos`: variables preparadas SIN escalar. Se compara con el modelo de todos los datos (ARI)."""
     datos = np.asarray(datos, dtype=float)
     rng = np.random.default_rng(SEMILLA)
-    indices = [rng.choice(len(datos), size=int(fraccion * len(datos)), replace=False)
-               for _ in range(repeticiones)]
     filas = []
     for k in ks:
         completo = make_pipeline(StandardScaler(), KMeans(n_clusters=k, random_state=SEMILLA,
                                                           n_init=10)).fit(datos).predict(datos)
-        for r, idx in enumerate(indices):
+        for r in range(repeticiones):
+            idx = rng.choice(len(datos), size=int(fraccion * len(datos)), replace=False)
             parcial = make_pipeline(StandardScaler(), KMeans(n_clusters=k, random_state=SEMILLA,
                                                              n_init=10)).fit(datos[idx]).predict(datos)
             filas.append({"k": k, "repeticion": r,
@@ -166,12 +166,16 @@ def evaluar(escenario="A"):
     }
 
 
-def carpeta(res):
-    return SALIDA / res["escenario"]
+def carpeta(res, formato="escenario"):
+    if res["escenario"] not in ESCENARIOS:
+        raise ValueError("El escenario debe ser A o B")
+    if formato == "actual":
+        return Path(SALIDA) / "actual" / res["escenario"]
+    return Path(SALIDA) / f"escenario_{res['escenario']}"
 
 
-def guardar(res):
-    salida = carpeta(res)
+def guardar(res, formato="escenario"):
+    salida = carpeta(res, formato)
     salida.mkdir(parents=True, exist_ok=True)
     res["por_k"].to_csv(salida / "kmeans_metricas_por_k.csv", index=False)
     res["semillas"].to_csv(salida / "kmeans_estabilidad_semillas.csv", index=False)
@@ -180,8 +184,8 @@ def guardar(res):
     pd.DataFrame([res["chi2"]]).to_csv(salida / "kmeans_chi2_grupo_vs_deslizamiento.csv", index=False)
 
 
-def graficar(res):
-    salida = carpeta(res)
+def graficar(res, formato="escenario"):
+    salida = carpeta(res, formato)
     salida.mkdir(parents=True, exist_ok=True)
     azul, gris, naranja = "#2563eb", "#9ca3af", "#ea580c"
     t = res["por_k"]
@@ -260,11 +264,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     # Rutas fijas dentro del proyecto: no se aceptan carpetas externas por línea de comandos
-    parser.parse_args()
-    for escenario in ESCENARIOS:
+    parser.add_argument("--scenario", choices=sorted(ESCENARIOS),
+                        help="valida un solo escenario y guarda en resultados_evaluacion/actual/<A|B>")
+    args = parser.parse_args()
+    formato = "actual" if args.scenario else "escenario"
+    for escenario in [args.scenario] if args.scenario else list(ESCENARIOS):
         res = evaluar(escenario)
-        guardar(res)
-        graficar(res)
+        guardar(res, formato)
+        graficar(res, formato)
         print(resumen_texto(res))
         print("Perfiles con K=4 (tasa general de deslizamiento:", res["tasa_general_pct"], "%):")
         print(res["perfiles"].to_string(index=False), "\n")

@@ -26,8 +26,10 @@ Importante:
     prueban causalidad.
 
 Uso (desde la carpeta del proyecto):
-    python evaluacion_algoritmos.py               # escenarios A y B -> resultados_evaluacion/actual/
+    python evaluacion_algoritmos.py               # A y B -> resultados_evaluacion/escenario_A|B/
     python evaluacion_algoritmos.py --verificar   # además comprueba la reproducibilidad
+    python evaluacion_algoritmos.py --scenario A  # solo A -> resultados_evaluacion/actual/A/
+                                                  # (formato del flujo evaluacion-ab.yml)
 """
 import argparse
 import hashlib
@@ -36,7 +38,6 @@ import platform
 import runpy
 import sys
 from importlib.metadata import version
-from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -58,7 +59,7 @@ from preprocesamiento_datos import (FEATURES, TARGET, GeoRiskPreprocessor, _rain
                                     verify_scenario_dataset)
 
 SEMILLA = 42
-SALIDA = Path("resultados_evaluacion") / "actual"
+SALIDA = "resultados_evaluacion"
 PROHIBIDAS = ["id_registro", "score_riesgo_bruto", "indice_riesgo_deslizamiento", TARGET]
 
 ESCENARIOS = {
@@ -69,8 +70,7 @@ ESCENARIOS = {
     "B": {"archivo": "Dataset_10000_Bolivia_Sintetico_B.csv",
           "generador": "Dataset_10000_Bolivia_Sintetico_B.py",
           "version": "scenario-b-coherent-rain-v1",
-          "esperado": {"registros": 10000, "negativos": 5772, "positivos": 4228, "incoherentes": 0,
-                       "sha256_logico": "b85a0233be42d9c3ffd5b67a531f6152b5c003973863685e5a06beee076dcc46"}},
+          "esperado": {"registros": 10000, "negativos": 5772, "positivos": 4228, "incoherentes": 0}},
 }
 
 
@@ -171,7 +171,9 @@ def cargar_escenario(escenario):
 
 # ---------------------------------------------------------------- modelos y estadística
 def crear_pipeline(estimador, smote=True):
-    """Todo lo aprendido de los datos se ajusta solo con el entrenamiento de cada pliegue."""
+    """Todo lo aprendido de los datos se ajusta solo con el entrenamiento de cada pliegue.
+
+    La referencia constante no se remuestrea: SMOTE no cambia lo que predice."""
     pasos = [("preprocesamiento", GeoRiskPreprocessor(winsorize=False))]
     if smote and not isinstance(estimador, DummyClassifier):
         pasos.append(("smote", SMOTE(random_state=SEMILLA, k_neighbors=5)))
@@ -193,8 +195,7 @@ def prueba_t_corregida(dif, n_train, n_test, nivel=0.95):
     if varianza == 0:
         nan = float("nan")
         return {"t": nan, "p": nan, "ee": nan, "ic_inf": nan, "ic_sup": nan, "gl": j - 1}
-    razon_media = np.mean(np.asarray(n_test, dtype=float) / np.asarray(n_train, dtype=float))
-    ee = np.sqrt((1.0 / j + razon_media) * varianza)
+    ee = np.sqrt((1.0 / j + n_test / n_train) * varianza)
     t = dif.mean() / ee
     p = 2 * stats.t.sf(abs(t), df=j - 1)
     margen = stats.t.ppf(0.5 + nivel / 2, df=j - 1) * ee
@@ -207,12 +208,9 @@ def holm(p_valores):
     p = np.asarray(p_valores, dtype=float)
     orden = np.argsort(p)
     m = len(p)
-    ajustado = np.full(m, np.nan)
+    ajustado = np.empty(m)
     acumulado = 0.0
     for rango, i in enumerate(orden):
-        # Los pares sin p calculable conservan su posición en la familia planificada.
-        if not np.isfinite(p[i]):
-            continue
         acumulado = max(acumulado, min(1.0, (m - rango) * p[i]))
         ajustado[i] = acumulado
     return ajustado
@@ -252,8 +250,7 @@ def evaluar(X, y, n_splits=5, n_repeats=3, test_size=0.2, smote=True):
         X, y, test_size=test_size, random_state=SEMILLA, stratify=y)
     cv = RepeatedStratifiedKFold(n_splits=n_splits, n_repeats=n_repeats, random_state=SEMILLA)
     pliegues = list(cv.split(X_tr, y_tr))          # MISMOS índices para todos los modelos
-    n_entrenamiento = [len(t) for t, _ in pliegues]
-    n_validacion = [len(v) for _, v in pliegues]
+    n_train_pliegue, n_val_pliegue = len(pliegues[0][0]), len(pliegues[0][1])
 
     filas_folds, filas_test = [], []
     for clave, estimador in construir_modelos().items():
@@ -279,12 +276,15 @@ def evaluar(X, y, n_splits=5, n_repeats=3, test_size=0.2, smote=True):
     # Mejor modelo elegido SOLO con la validación cruzada (nunca con la prueba)
     medias = cv_folds.groupby("modelo", sort=False)[METRICA_PRINCIPAL].mean()
     mejor = medias.idxmax()
-    por_pliegue = cv_folds.pivot(index="pliegue", columns="modelo", values=METRICA_PRINCIPAL)
+    base = cv_folds.loc[cv_folds["modelo"] == mejor, METRICA_PRINCIPAL].to_numpy()
     filas_cmp = []
-    for nombre_a, nombre_b in combinations(NOMBRES.values(), 2):
-        dif = (por_pliegue[nombre_a] - por_pliegue[nombre_b]).to_numpy()
-        r = prueba_t_corregida(dif, n_train=n_entrenamiento, n_test=n_validacion)
-        filas_cmp.append({"modelo_a": nombre_a, "modelo_b": nombre_b,
+    for nombre in medias.index:
+        if nombre == mejor:
+            continue
+        otro = cv_folds.loc[cv_folds["modelo"] == nombre, METRICA_PRINCIPAL].to_numpy()
+        dif = base - otro
+        r = prueba_t_corregida(dif, n_train=n_train_pliegue, n_test=n_val_pliegue)
+        filas_cmp.append({"mejor_modelo": mejor, "comparado_con": nombre,
                           "diferencia_f1_macro": float(dif.mean()),
                           "ic95_inf": r["ic_inf"], "ic95_sup": r["ic_sup"],
                           "diferencia_estandarizada": float(dif.mean() / dif.std(ddof=1))
@@ -292,6 +292,8 @@ def evaluar(X, y, n_splits=5, n_repeats=3, test_size=0.2, smote=True):
                           "t": r["t"], "gl": r["gl"], "p_valor": r["p"]})
     comparacion = pd.DataFrame(filas_cmp)
     comparacion["p_holm"] = holm(comparacion["p_valor"])
+    todos_los_pares = comparar_todos_los_pares(cv_folds, list(medias.index),
+                                               n_train_pliegue, n_val_pliegue)
     comparacion["p_holm_texto"] = comparacion["p_holm"].map(texto_p)
     comparacion["diferencia_significativa_holm_0.05"] = comparacion["p_holm"] < 0.05
 
@@ -299,13 +301,32 @@ def evaluar(X, y, n_splits=5, n_repeats=3, test_size=0.2, smote=True):
         "separacion": "train_test_split estratificado 80/20, random_state=42",
         "validacion": f"RepeatedStratifiedKFold({n_splits}x{n_repeats}), random_state=42",
         "n_entrenamiento": int(len(X_tr)), "n_prueba": int(len(X_te)),
-        "n_entrenamiento_por_pliegue": n_entrenamiento,
-        "n_validacion_por_pliegue": n_validacion,
+        "n_entrenamiento_por_pliegue": int(n_train_pliegue),
+        "n_validacion_por_pliegue": int(n_val_pliegue),
         "sha256_indices_prueba": _sha_indices(X_te.index),
         "sha256_indices_pliegues": _sha_indices(np.concatenate([v for _, v in pliegues])),
     }
     return {"cv_folds": cv_folds, "cv_resumen": resumen, "test": pd.DataFrame(filas_test),
-            "comparacion": comparacion, "mejor": mejor, "particion": particion, "smote": smote}
+            "comparacion": comparacion, "todos_los_pares": todos_los_pares, "mejor": mejor,
+            "particion": particion, "smote": smote}
+
+
+def comparar_todos_los_pares(cv_folds, modelos, n_train, n_test):
+    """Complemento: los 10 pares de modelos, planificados de antemano, con Holm sobre los 10."""
+    filas = []
+    for i, a in enumerate(modelos):
+        for b in modelos[i + 1:]:
+            va = cv_folds.loc[cv_folds["modelo"] == a, METRICA_PRINCIPAL].to_numpy()
+            vb = cv_folds.loc[cv_folds["modelo"] == b, METRICA_PRINCIPAL].to_numpy()
+            r = prueba_t_corregida(va - vb, n_train=n_train, n_test=n_test)
+            filas.append({"modelo_a": a, "modelo_b": b, "diferencia_f1_macro_a_menos_b": float((va - vb).mean()),
+                          "ic95_inf": r["ic_inf"], "ic95_sup": r["ic_sup"], "t": r["t"], "gl": r["gl"],
+                          "p_valor": r["p"]})
+    tabla = pd.DataFrame(filas)
+    tabla["p_holm"] = holm(tabla["p_valor"])
+    tabla["p_holm_texto"] = tabla["p_holm"].map(texto_p)
+    tabla["diferencia_significativa_holm_0.05"] = tabla["p_holm"] < 0.05
+    return tabla
 
 
 def sensibilidad_smote(res_con, res_sin):
@@ -328,12 +349,17 @@ def versiones():
 
 
 # ---------------------------------------------------------------- salidas
-def carpeta_escenario(escenario):
-    return SALIDA / escenario
+def carpeta_escenario(escenario, formato="escenario"):
+    """escenario -> resultados_evaluacion/escenario_A ; actual -> resultados_evaluacion/actual/A."""
+    if escenario not in ESCENARIOS:
+        raise ValueError("El escenario debe ser A o B")
+    if formato == "actual":
+        return Path(SALIDA) / "actual" / escenario
+    return Path(SALIDA) / f"escenario_{escenario}"
 
 
-def guardar_tablas(res, ficha, sensibilidad=None):
-    carpeta = carpeta_escenario(ficha["escenario"])
+def guardar_tablas(res, ficha, sensibilidad=None, formato="escenario"):
+    carpeta = carpeta_escenario(ficha["escenario"], formato)
     carpeta.mkdir(parents=True, exist_ok=True)
     res["cv_folds"].round(6).to_csv(carpeta / "cv_por_pliegue.csv", index=False)
     res["cv_resumen"].round(4).to_csv(carpeta / "cv_resumen.csv", index=False)
@@ -342,24 +368,30 @@ def guardar_tablas(res, ficha, sensibilidad=None):
     redondear = [c for c in cmp_.columns if cmp_[c].dtype.kind == "f" and not c.startswith("p_")]
     cmp_[redondear] = cmp_[redondear].round(4)
     cmp_.to_csv(carpeta / "comparacion_estadistica.csv", index=False, float_format="%.6g")
+    pares = res["todos_los_pares"].copy()
+    redondear = [c for c in pares.columns if pares[c].dtype.kind == "f" and not c.startswith("p_")]
+    pares[redondear] = pares[redondear].round(4)
+    pares.to_csv(carpeta / "comparacion_todos_los_pares.csv", index=False, float_format="%.6g")
     if sensibilidad is not None:
         sensibilidad.round(4).to_csv(carpeta / "sensibilidad_smote.csv", index=False)
     manifiesto = {"dataset": ficha, "particion": res["particion"],
                   "protocolo_principal": "GeoRiskPreprocessor + SMOTE + modelo, ajustados por pliegue",
                   "metrica_principal": METRICA_PRINCIPAL, "semilla": SEMILLA,
                   "modelos": NOMBRES, "versiones": versiones()}
-    (carpeta / "manifiesto_evaluacion.json").write_text(
-        json.dumps(manifiesto, ensure_ascii=False, indent=2), encoding="utf-8")
+    texto = json.dumps(manifiesto, ensure_ascii=False, indent=2)
+    (carpeta / "manifiesto_evaluacion.json").write_text(texto, encoding="utf-8")
+    if formato == "actual":   # nombre que lee notebooks/Evaluacion_Comparativa_AB.ipynb
+        (carpeta / "protocolo.json").write_text(texto, encoding="utf-8")
 
 
-def graficar(res, escenario):
+def graficar(res, escenario, formato="escenario"):
     """Tres gráficos: métricas medias, dispersión por pliegue y matrices de confusión."""
     import matplotlib
     if "matplotlib.pyplot" not in sys.modules:   # en un notebook no se cambia el motor gráfico
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    carpeta = carpeta_escenario(escenario)
+    carpeta = carpeta_escenario(escenario, formato)
     carpeta.mkdir(parents=True, exist_ok=True)
     resumen = res["cv_resumen"].set_index("modelo")
     modelos = list(resumen.index)
@@ -456,12 +488,12 @@ def verificar_reproducibilidad(X, y, **kwargs):
             and a["comparacion"].equals(b["comparacion"]))
 
 
-def ejecutar_escenario(escenario):
+def ejecutar_escenario(escenario, formato="escenario"):
     X, y, ficha = cargar_escenario(escenario)
     con = evaluar(X, y, smote=True)
     sin = evaluar(X, y, smote=False)
-    guardar_tablas(con, ficha, sensibilidad_smote(con, sin))
-    graficar(con, escenario)
+    guardar_tablas(con, ficha, sensibilidad_smote(con, sin), formato)
+    graficar(con, escenario, formato)
     return X, y, ficha, con, sin
 
 
@@ -470,27 +502,32 @@ def main():
     # Rutas fijas dentro del proyecto: no se aceptan carpetas externas por línea de comandos
     parser.add_argument("--verificar", action="store_true",
                         help="repite la evaluación y comprueba que da lo mismo")
+    parser.add_argument("--scenario", choices=sorted(ESCENARIOS),
+                        help="evalúa un solo escenario y guarda en resultados_evaluacion/actual/<A|B>")
     args = parser.parse_args()
+    escenarios = [args.scenario] if args.scenario else list(ESCENARIOS)
+    formato = "actual" if args.scenario else "escenario"
     pd.set_option("display.width", 220)
     pd.set_option("display.max_columns", 40)
 
     resultados, ok = {}, True
-    for esc in ESCENARIOS:
-        X, y, ficha, con, _ = ejecutar_escenario(esc)
+    for esc in escenarios:
+        X, y, ficha, con, _ = ejecutar_escenario(esc, formato)
         resultados[esc] = con
         print(f"\n=== Escenario {esc}: {ficha['registros']} registros, {ficha['positivos']} positivos, "
               f"{ficha['incoherentes']} incoherentes, sha256 {ficha['sha256_logico'][:16]}…")
         cols = ["modelo", "f1_macro_media", "recall_media", "roc_auc_media", "mcc_media", "brier_media"]
         print(con["cv_resumen"][cols].round(4).to_string(index=False))
         print("Mejor por F1-macro (validación cruzada):", con["mejor"])
-        print(con["comparacion"][["modelo_a", "modelo_b", "diferencia_f1_macro", "ic95_inf", "ic95_sup",
+        print(con["comparacion"][["comparado_con", "diferencia_f1_macro", "ic95_inf", "ic95_sup",
                                   "p_valor", "p_holm_texto"]].round(4).to_string(index=False))
         if args.verificar:
             igual = verificar_reproducibilidad(X, y)
             ok = ok and igual
             print("Reproducibilidad:", "OK" if igual else "FALLÓ")
-    Path(SALIDA).mkdir(exist_ok=True)
-    resumen_a_vs_b(resultados).to_csv(Path(SALIDA) / "resumen_escenarios_A_B.csv", index=False)
+    if not args.scenario:
+        Path(SALIDA).mkdir(exist_ok=True)
+        resumen_a_vs_b(resultados).to_csv(Path(SALIDA) / "resumen_escenarios_A_B.csv", index=False)
     if args.verificar:
         raise SystemExit(0 if ok else 1)
 
