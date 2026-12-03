@@ -211,7 +211,7 @@ Es una asociación débil dentro de datos sintéticos, y no implica causalidad n
 ### 7.3 Justificación de K = 4
 
 - **Calidad:** la estructura es débil en ambos escenarios (Silhouette < 0,25). K = 4 no es el mejor por todas las métricas: en A, Silhouette prefiere 2 y Calinski-Harabasz prefiere 5.
-- **Estabilidad:** buena en A (0,833) y la mejor en B (0,978). K = 2 en A es muy inestable, así que elegir solo por Silhouette sería un error.
+- **Estabilidad:** en la tabla actual de submuestras comunes, el ARI medio para K = 4 fue 0,866 en A y 0,978 en B. El resultado histórico de A (0,833) usó otras submuestras y no sustituye la cifra actual. K = 2 en A es muy inestable, así que elegir solo por Silhouette sería un error.
 - **Tamaño:** ningún grupo queda por debajo del 9 %.
 - **Interpretabilidad y utilidad académica:** son cuatro perfiles comunicables y coherentes con sus nombres, como los del H4.
 - **Criterio:** K = 4 se conserva por interpretabilidad y utilidad académica, respaldado por su estabilidad. En el escenario B, además, es el mejor por Calinski-Harabasz y el más estable. No se modifica el K del sistema; esa decisión corresponde al administrador.
