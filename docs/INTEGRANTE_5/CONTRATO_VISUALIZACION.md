@@ -36,7 +36,7 @@ La interfaz React compila y pasa lint salvo una advertencia preexistente en `Con
 
 ## Estado de publicación
 
-El PR #5 se integró en `develop` mediante el commit `0fd6a891da95c7b593ba7829001e83165ce7e56b`. El PR #6 se fusionó en `develop` mediante el commit `2655899298648fe9b76f37bd40716de6b6bc2913`, desde la rama `feat/visualizacion-resultados` en el SHA `cd37f1371bea7546815ff9c91dcef1dbccc3f6f9`. Después se ajustó el disparador de CI en `develop`, preservando la instalación `--only-binary=:all:`; el SHA actual al registrar esta nota es `cda520b9d394f87ea56c91453b4bbf4ba8ef3870`. La cuenta que figura como autora en GitHub es `ejuanangel31-coder`.
+El PR #5 se integró en `develop` mediante el commit `0fd6a891da95c7b593ba7829001e83165ce7e56b`. El PR #6 se fusionó en `develop` mediante el commit `2655899298648fe9b76f37bd40716de6b6bc2913`, desde la rama `feat/visualizacion-resultados` en el SHA `cd37f1371bea7546815ff9c91dcef1dbccc3f6f9`. Después se ajustó el disparador de CI en `develop`, preservando la instalación `--only-binary=:all:`; el SHA actual al registrar esta nota es `028f4193d463e0c2211782a6b02197cdb2d362ec`. La cuenta que figura como autora en GitHub es `ejuanangel31-coder`.
 
 El administrador `NORAHCIV-DEV` fue solicitado como revisor del PR #6. La contribución del Integrante 5 queda limitada a visualización, el endpoint, documentación y la conexión necesaria en la API.
 
@@ -48,10 +48,10 @@ El administrador `NORAHCIV-DEV` fue solicitado como revisor del PR #6. La contri
 - `npm ci`, `npm run lint` y `npm run build` terminaron correctamente. Lint conserva el aviso de `Configuracion.jsx:73`; la compilación generó un bundle de 696,50 kB y mostró el aviso de tamaño de Vite.
 - En la rama integrada localmente, `python -m pytest -q` aprobó 40 pruebas. La prueba HTTP confirmó que `/info` y `/resultados` reportan el mismo `artifact_set_id`, partición, hash del dataset y métricas a la precisión pública de `/info`.
 - La prueba de navegación visual de la aplicación en Chromium sigue pendiente: en la ejecución anterior Playwright no encontró su binario y la descarga del navegador fue rechazada con HTTP 403. No se reporta una prueba visual de la interfaz como completada.
-- SonarCloud aprobó el SHA anterior `7ff1dbb06aa9b2802eac82724019a4d5d6a89d43`. Tras la fusión de PR #6, el run #24 falló con cero jobs. El ajuste seguro del workflow generó el run #25, que también terminó con cero jobs; no hay resultados de los jobs Python/frontend en Actions para el SHA actual. Las pruebas locales sí pasaron.
+- SonarCloud aprobó el SHA anterior `7ff1dbb06aa9b2802eac82724019a4d5d6a89d43`. Los runs #24–#26 no iniciaron jobs porque el comando `--only-binary=:all:` estaba en una línea YAML sin bloque ni comillas. Se corrigió usando un bloque de ejecución, conservando el control de paquetes precompilados. El run #27, sobre el SHA `028f4193d463e0c2211782a6b02197cdb2d362ec`, terminó correctamente: `pruebas-python` y `build-frontend` aprobados.
 
-## Cierre de integración y verificación pendiente
+## Estado final
 
-La compatibilidad con el escenario B está conectada en `develop` y fue probada localmente con el bundle del contrato del PR #5. La contribución y el PR #6 ya están integrados. Sigue pendiente que GitHub Actions ejecute los jobs Python y frontend; los runs recientes no proporcionaron jobs ni mensajes de prueba para diagnosticar el fallo.
+La integración con el preprocesamiento, el PR #6 y el CI quedaron completados en `develop`. El endpoint usa el bundle verificado de escenario B; las 40 pruebas locales y ambos jobs de GitHub Actions terminaron correctamente. La revisión visual interactiva de la interfaz en Chromium no se ejecutó porque el navegador no estuvo disponible en el entorno; la compilación frontend y las pruebas API sí pasaron.
 
 Las pruebas HTTP necesitan `httpx`; `requirements-test.txt` incluye esa dependencia y CI instala el manifiesto de pruebas junto con `pytest`. El PR #5 también modifica estos archivos de CI/dependencias, por lo que deben conciliarse al actualizar `develop`.
