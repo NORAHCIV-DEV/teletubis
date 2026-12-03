@@ -119,9 +119,9 @@ export default function Resultados() {
           <Matrix data={data.matriz_confusion.valores} />
         </article>
         <article className="glass-card business-takeaway">
-          <Target size={24} /><span className="story-kicker">LECTURA OPERATIVA</span>
-          <h3>{numero(falseNegatives)} eventos reales quedaron sin detectar</h3>
-          <p>Este conteo corresponde a la partición sintética evaluada. Antes de usar el sistema para alertas, el equipo debe valorar este tipo de error con datos reales y criterios de respuesta locales.</p>
+          <Target size={24} /><span className="story-kicker">FALSOS NEGATIVOS</span>
+          <h3>{numero(falseNegatives)} registros sintéticos con evento no detectado</h3>
+          <p>En esos registros la etiqueta sintética indicaba un evento, pero el modelo predijo que no había evento. Este resultado no constituye una evaluación de alertas reales.</p>
         </article>
       </div>
     </section>

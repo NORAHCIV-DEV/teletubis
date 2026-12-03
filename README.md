@@ -6,11 +6,11 @@ Proyecto académico de la materia **Minería de Datos** en UNIFRANZ. Su objetivo
 
 | Integrante | Usuario GitHub | Rol | Rama / aporte |
 |---|---|---|---|
-| Integrante 1 (nombre por confirmar) | `@NORAHCIV-DEV` | Administrador | PR #2 integrado; `feat/optimizacion-random-forest` experimental pendiente de publicación |
-| Integrante 2 (nombre por confirmar) | `@foxliyon26-alt` | Colaborador | `fix/preprocesamiento-datos`: calidad, escenario B y preprocesamiento (PR #5 integrado) |
-| Jadde Jhalenny Choque Chavez | `@JADDE2005` | Colaborador | `feat/analisis-sensibilidad`: EDA y sensibilidad A/B (PR #4 abierto) |
-| Clareth Machicado Huanca | `@clarethmachicadohuanca73-collab` | Colaborador | `feat/comparacion-algoritmos`: evaluación supervisada y K-Means (PR #7 abierto) |
-| Integrante 5 (nombre por confirmar) | `@ejuanangel31-coder` | Colaborador | `feat/visualizacion-resultados`: resultados y Data Storytelling (PR #6 integrado) |
+| Integrante 1 (nombre por confirmar) | `@NORAHCIV-DEV` | Administrador | [PR #2](https://github.com/NORAHCIV-DEV/teletubis/pull/2) integrado; la implementación experimental original en `feat/optimizacion-random-forest` no está publicada |
+| Integrante 2 (nombre por confirmar) | `@foxliyon26-alt` | Colaborador | `fix/preprocesamiento-datos`: calidad, escenario B y preprocesamiento ([PR #5](https://github.com/NORAHCIV-DEV/teletubis/pull/5) integrado) |
+| Jadde Jhalenny Choque Chavez | `@JADDE2005` | Colaborador | `feat/analisis-sensibilidad`: EDA y sensibilidad A/B ([PR #4](https://github.com/NORAHCIV-DEV/teletubis/pull/4) integrado) |
+| Clareth Machicado Huanca | `@clarethmachicadohuanca73-collab` | Colaborador | `feat/comparacion-algoritmos`: evaluación supervisada y K-Means ([PR #7](https://github.com/NORAHCIV-DEV/teletubis/pull/7)) |
+| Integrante 5 (nombre por confirmar) | `@ejuanangel31-coder` | Colaborador | `feat/visualizacion-resultados`: resultados y Data Storytelling ([PR #6](https://github.com/NORAHCIV-DEV/teletubis/pull/6) integrado) |
 
 > Los nombres completos y usuarios pendientes deben ser completados por sus
 > propietarios. Cada integrante debe realizar commits y abrir su Pull Request desde
@@ -47,7 +47,7 @@ python Dataset_10000_Bolivia_Sintetico_B.py
 python preprocesamiento_datos.py --scenario B
 python train_model.py --scenario B
 python train_kmeans.py --scenario B
-uvicorn app:app --port 8000
+uvicorn deployment:app --port 8000
 ```
 
 ### 2. Frontend (React)
@@ -58,6 +58,26 @@ npm run dev
 ```
 
 El frontend corre en `http://localhost:5173` y el backend en `http://localhost:8000`.
+
+### 3. Docker Compose (demostración local)
+
+```bash
+docker compose config
+docker compose up --build -d --wait
+docker compose ps
+python tests/e2e_demo.py
+```
+
+La demo construye el escenario B y los artefactos durante el arranque. El [manual de demostración](docs/CIERRE_PROFESIONAL/MANUAL.md) recoge las instrucciones de navegador, diagnóstico y apagado.
+
+| Ruta | Uso |
+|---|---|
+| `GET /health` | Disponibilidad y procedencia de los artefactos |
+| `GET /info` | Identidad del modelo y métricas de su partición |
+| `GET /resultados` | Matriz de confusión, métricas y bandas verificadas |
+| `GET /segmentacion` | Perfiles descriptivos de K-Means |
+| `POST /predecir` | Probabilidad estimada y banda académica (25 %, 50 %, 75 %) |
+| `GET /docs` | Contrato y prueba interactiva de la API |
 
 ## Estructura del proyecto
 ```
@@ -93,7 +113,7 @@ teletubis/
 
 `preprocesamiento_datos.py` separa la validación determinista de la transformación estadística. Medianas, modas, codificación y escalado se ajustan en entrenamiento. La winsorización está desactivada por defecto para preservar extremos plausibles. K-Means utiliza seis predictores numéricos sin depender de la etiqueta.
 
-El escenario A conserva el generador histórico; B genera acumulados de lluvia anidados (24 h ≤ 3 días ≤ 7 días). Ambos contienen 10.000 registros sintéticos y no constituyen observaciones pareadas. Para ejecutar A, usar su generador original y seleccionar `--scenario A` en los tres comandos de preprocesamiento y entrenamiento. No mezclar artefactos de escenarios distintos.
+El escenario A conserva el generador histórico: 10.000 filas (5.618 negativas, 4.382 positivas) y 4.755 incoherencias de lluvia acumulada. B tiene 10.000 filas (5.772 negativas, 4.228 positivas), cero incoherencias y hash portátil `b85a0233be42d9c3ffd5b67a531f6152b5c003973863685e5a06beee076dcc46`. Son datasets sintéticos independientes, no observaciones pareadas. Para ejecutar A, usar su generador original y seleccionar `--scenario A` en los tres comandos de preprocesamiento y entrenamiento. No mezclar artefactos de escenarios distintos.
 
 La API usa un bundle con manifiesto, hashes, transformador serializado e identificadores de evaluación. `GET /info` y `GET /resultados` utilizan el mismo conjunto de artefactos; `POST /predecir` entrega bandas derivadas de probabilidades; `GET /segmentacion` describe perfiles, no clases de riesgo real.
 
@@ -165,4 +185,11 @@ npm run lint
 npm run build
 ```
 
-La CI de develop en `e37b8d3` aprobó Python y compilación frontend ([ejecución](https://github.com/NORAHCIV-DEV/teletubis/actions/runs/47164195336)). Los PR #4 y #7 y el aporte experimental del administrador siguen pendientes de integración al redactar esta revisión. No se declara una release final. Los notebooks históricos conservan sus protocolos; el modelo servido debe consultarse mediante sus manifiestos y métricas generadas, no mediante cifras copiadas de presentaciones.
+### Evidencias y alcance académico
+
+- [Notebook CRISP-DM (protocolo histórico)](Alerta_Deslizamientos_CRISP_DM.ipynb) y [notebook de sensibilidad](notebooks/Analisis_Sensibilidad_GeoRisk_AI.ipynb).
+- Árbol de Decisión, Regresión Logística y Dummy se comparan en el [PR #7](https://github.com/NORAHCIV-DEV/teletubis/pull/7). Sus particiones y métricas no son las del bundle servido.
+- [Manual técnico y de demostración](docs/CIERRE_PROFESIONAL/MANUAL.md), [Model Card](docs/CIERRE_PROFESIONAL/MODEL_CARD.md), [Datasheet](docs/CIERRE_PROFESIONAL/DATASHEET.md) y [evidencias de validación](docs/CIERRE_PROFESIONAL/EVIDENCIAS.md). Tras actualizar las dependencias, [regenera los artefactos locales](docs/CIERRE_PROFESIONAL/MIGRACION_DEPENDENCIAS.md) antes de iniciar el backend.
+- Cambios administrativos del [PR #8](https://github.com/NORAHCIV-DEV/teletubis/pull/8) integrados en develop. Ver estado actual y checks de [PR #9](https://github.com/NORAHCIV-DEV/teletubis/pull/9) y [PR #10](https://github.com/NORAHCIV-DEV/teletubis/pull/10) en GitHub.
+
+En una regeneración del escenario B con Python 3.11, el bundle servido obtuvo accuracy de 0,6015 y F1 macro de 0,5935; la matriz fue TN=742, FP=419, FN=378, TP=461 (2.000 registros). K-Means (K=4) obtuvo Silhouette de 0,1817. Se trata de métricas de datos sintéticos, no evidencia de detección real. Para el artefacto que esté ejecutándose, consultar sus manifiestos y las rutas `/info` y `/resultados`.

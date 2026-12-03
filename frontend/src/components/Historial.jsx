@@ -65,12 +65,12 @@ export default function Historial({ historial, onLimpiar }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
       <header className="top-header">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%' }}>
+        <div className="history-header-row">
           <div>
             <h1>Historial de Evaluaciones</h1>
             <p>Registro completo de predicciones realizadas en esta sesión</p>
           </div>
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
+          <div className="history-header-actions">
             {total > 0 && (
               <>
                 <button onClick={() => exportarCSV(historial)}
@@ -112,7 +112,7 @@ export default function Historial({ historial, onLimpiar }) {
       </header>
 
       {/* Tarjetas resumen */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem' }}>
+      <div className="history-stats-grid">
         {[
           { label: 'Total evaluaciones', value: total, color: '#3b82f6', icon: History },
           { label: 'Promedio de riesgo', value: `${promedio}%`, color: '#ff9800', icon: TrendingUp },

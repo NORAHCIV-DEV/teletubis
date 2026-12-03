@@ -171,20 +171,21 @@ class DatosIngreso(BaseModel):
 
 
 NIVELES = [
-    (25, "Bajo", "#4caf50", "Sin alerta", ["Monitoreo rutinario."]),
-    (50, "Moderado", "#ff9800", "Vigilancia", ["Aumentar la frecuencia de monitoreo.", "Informar a las autoridades locales."]),
-    (75, "Alto", "#f44336", "Alerta preventiva", ["Activar el protocolo de emergencia.", "Preparar la evacuación preventiva."]),
-    (101, "Muy Alto", "#b71c1c", "Evacuación", ["Evacuación inmediata de la zona.", "Notificar a Defensa Civil."]),
+    (25, "Bajo", "#4caf50", "Banda sintética baja"),
+    (50, "Moderado", "#ff9800", "Banda sintética moderada"),
+    (75, "Alto", "#f44336", "Banda sintética alta"),
+    (101, "Muy Alto", "#b71c1c", "Banda sintética muy alta"),
 ]
+AVISO_ACADEMICO = "Resultado académico con datos sintéticos. No usar para alertas ni decisiones operativas."
 
 
 def clasificar(porcentaje: float) -> dict[str, Any]:
-    for limite, nivel, color, alerta, acciones in NIVELES:
+    for limite, nivel, color, alerta in NIVELES:
         if porcentaje < limite:
             return {
                 "nivel_riesgo": nivel, "porcentaje": porcentaje, "color": color,
-                "acciones": acciones, "indice": porcentaje, "nivel": nivel.upper(),
-                "alerta": alerta, "accion": " ".join(acciones),
+                "acciones": [AVISO_ACADEMICO], "indice": porcentaje, "nivel": nivel.upper(),
+                "alerta": alerta, "accion": AVISO_ACADEMICO,
             }
     raise ValueError("El porcentaje de riesgo debe estar entre 0 y 100.")
 

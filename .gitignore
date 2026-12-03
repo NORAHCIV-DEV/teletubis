@@ -51,3 +51,7 @@ frontend/.env
 .DS_Store
 Thumbs.db
 
+
+# Evidencia de ejecución local profesional
+/evidence_professional/
+/browser-evidence/
