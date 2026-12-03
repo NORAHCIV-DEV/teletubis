@@ -6,63 +6,54 @@ const DEPARTAMENTOS = [
     id: 'la_paz', nombre: 'La Paz', capital: 'La Paz',
     riesgo: 'Muy Alto', porcentaje: 88, color: '#b71c1c',
     precipitacion: 320, pendiente: 42, humedad: 92,
-    descripcion: 'Zona de alta sismicidad y lluvias intensas. Riesgo máximo en valles.',
     municipios: ['La Paz', 'El Alto', 'Coroico', 'Caranavi']
   },
   {
     id: 'cochabamba', nombre: 'Cochabamba', capital: 'Cochabamba',
     riesgo: 'Alto', porcentaje: 72, color: '#f44336',
     precipitacion: 240, pendiente: 35, humedad: 78,
-    descripcion: 'Terrenos inestables en zonas montañosas. Temporada crítica dic-feb.',
     municipios: ['Cochabamba', 'Sacaba', 'Quillacollo', 'Colomi']
   },
   {
     id: 'santa_cruz', nombre: 'Santa Cruz', capital: 'Santa Cruz',
     riesgo: 'Moderado', porcentaje: 45, color: '#ff9800',
     precipitacion: 180, pendiente: 18, humedad: 65,
-    descripcion: 'Riesgo moderado en zonas de transición. Monitoreo preventivo activo.',
     municipios: ['Santa Cruz', 'Montero', 'Warnes', 'Portachuelo']
   },
   {
     id: 'oruro', nombre: 'Oruro', capital: 'Oruro',
     riesgo: 'Alto', porcentaje: 68, color: '#f44336',
     precipitacion: 210, pendiente: 30, humedad: 74,
-    descripcion: 'Altiplano con suelos vulnerables a saturación hídrica.',
     municipios: ['Oruro', 'Huanuni', 'Machacamarca', 'Caracollo']
   },
   {
     id: 'potosi', nombre: 'Potosí', capital: 'Potosí',
     riesgo: 'Muy Alto', porcentaje: 82, color: '#b71c1c',
     precipitacion: 290, pendiente: 38, humedad: 85,
-    descripcion: 'Terrenos mineros y pendientes pronunciadas. Riesgo muy elevado.',
     municipios: ['Potosí', 'Llallagua', 'Uyuni', 'Tupiza']
   },
   {
     id: 'chuquisaca', nombre: 'Chuquisaca', capital: 'Sucre',
     riesgo: 'Moderado', porcentaje: 48, color: '#ff9800',
     precipitacion: 195, pendiente: 25, humedad: 70,
-    descripcion: 'Zona de valles con riesgo moderado. Vigilancia en temporada de lluvias.',
     municipios: ['Sucre', 'Camargo', 'Villa Serrano', 'Monteagudo']
   },
   {
     id: 'tarija', nombre: 'Tarija', capital: 'Tarija',
     riesgo: 'Bajo', porcentaje: 22, color: '#4caf50',
     precipitacion: 120, pendiente: 15, humedad: 55,
-    descripcion: 'Condiciones climáticas estables. Riesgo bajo en condiciones normales.',
     municipios: ['Tarija', 'Bermejo', 'Yacuiba', 'Entre Ríos']
   },
   {
     id: 'beni', nombre: 'Beni', capital: 'Trinidad',
     riesgo: 'Bajo', porcentaje: 18, color: '#4caf50',
     precipitacion: 95, pendiente: 8, humedad: 48,
-    descripcion: 'Llanuras amazónicas con bajo riesgo de deslizamientos.',
     municipios: ['Trinidad', 'Riberalta', 'Guayaramerín', 'San Borja']
   },
   {
     id: 'pando', nombre: 'Pando', capital: 'Cobija',
     riesgo: 'Bajo', porcentaje: 15, color: '#4caf50',
     precipitacion: 85, pendiente: 5, humedad: 42,
-    descripcion: 'Terreno plano amazónico. Riesgo mínimo de deslizamientos.',
     municipios: ['Cobija', 'Porvenir', 'Filadelfia', 'Puerto Rico']
   }
 ];
@@ -101,11 +92,11 @@ export default function MapaZonas({ onEvaluarDepartamento }) {
       <header className="top-header">
         <div>
           <h1>Mapa de Zonas de Riesgo</h1>
-          <p>Visualización interactiva de niveles de riesgo por departamento — Bolivia</p>
+          <p>Mapa académico de Bolivia. Las bandas, porcentajes y valores departamentales son ejemplos fijos; no son mediciones ni alertas.</p>
         </div>
       </header>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '2rem' }}>
+      <div className="zone-map-grid">
 
         {/* Panel izquierdo: lista + filtro */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -174,7 +165,7 @@ export default function MapaZonas({ onEvaluarDepartamento }) {
 
           {/* Mapa SVG Bolivia */}
           <div className="glass-card" style={{ padding: '1.5rem' }}>
-            <h3 className="section-title" style={{ fontSize: '1rem' }}>Bolivia — Mapa de Riesgo</h3>
+            <h3 className="section-title" style={{ fontSize: '1rem' }}>Bolivia — ejemplos por departamento</h3>
             <svg viewBox="0 0 270 430" style={{ width: '100%', maxHeight: '320px' }}>
               {DEPARTAMENTOS.map(d => (
                 <g key={d.id} onClick={() => setSeleccionado(d.id === seleccionado ? null : d.id)}
@@ -215,7 +206,7 @@ export default function MapaZonas({ onEvaluarDepartamento }) {
                 }}>{depto.riesgo}</span>
               </div>
 
-              <p style={{ fontSize: '0.88rem', color: '#cbd5e1', marginBottom: '1rem', lineHeight: 1.6 }}>{depto.descripcion}</p>
+              <p style={{ fontSize: '0.88rem', color: '#cbd5e1', marginBottom: '1rem', lineHeight: 1.6 }}>Valores de ejemplo para explorar el formulario. No describen el estado actual del departamento.</p>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', marginBottom: '1rem' }}>
                 {[
@@ -231,7 +222,7 @@ export default function MapaZonas({ onEvaluarDepartamento }) {
               </div>
 
               <div style={{ marginBottom: '1rem' }}>
-                <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.4rem', fontWeight: 600 }}>MUNICIPIOS EN VIGILANCIA</p>
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.4rem', fontWeight: 600 }}>MUNICIPIOS DE REFERENCIA</p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
                   {depto.municipios.map(m => (
                     <span key={m} style={{
@@ -256,7 +247,7 @@ export default function MapaZonas({ onEvaluarDepartamento }) {
           ) : (
             <div className="glass-card" style={{ padding: '2rem', textAlign: 'center' }}>
               <MapPin size={40} color="rgba(255,255,255,0.1)" style={{ margin: '0 auto 1rem' }} />
-              <p style={{ color: 'var(--text-muted)' }}>Selecciona un departamento para ver el detalle de riesgo</p>
+              <p style={{ color: 'var(--text-muted)' }}>Selecciona un departamento para ver sus valores ilustrativos</p>
             </div>
           )}
         </div>

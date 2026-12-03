@@ -1,0 +1,6 @@
+modelo,accuracy,balanced_accuracy,precision,recall,f1,f1_macro,roc_auc,average_precision,mcc,brier,VN,FP,FN,VP
+Referencia (siempre 'No ocurre'),0.577,0.5,0.0,0.0,0.0,0.3659,0.5,0.423,0.0,0.423,1154,0,846,0
+Regresión logística,0.59,0.5829,0.5147,0.5366,0.5255,0.5823,0.6194,0.5513,0.1649,0.238,726,428,392,454
+Árbol de decisión,0.5725,0.5688,0.4952,0.5449,0.5189,0.5671,0.581,0.5071,0.1363,0.2464,684,470,385,461
+Random Forest histórico (prof. 10),0.5595,0.5538,0.4807,0.5165,0.498,0.5528,0.5904,0.5231,0.1067,0.242,682,472,409,437
+"Random Forest config. actual (Gini, prof. 5)",0.569,0.5659,0.4915,0.5461,0.5174,0.564,0.6023,0.5299,0.1305,0.241,676,478,384,462

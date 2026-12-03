@@ -1,0 +1,6 @@
+modelo,accuracy,precision,recall,f1,f1_macro,roc_auc,VN,FP,FN,VP
+Referencia (siempre 'No ocurre'),0.562,0.0,0.0,0.0,0.3598,0.5,1124,0,876,0
+Regresión logística,0.583,0.5227,0.5525,0.5372,0.5789,0.6093,682,442,392,484
+Árbol de decisión,0.5895,0.5358,0.4703,0.5009,0.5761,0.5925,767,357,464,412
+Random Forest anterior (prof. 10),0.575,0.5144,0.5285,0.5214,0.5696,0.6059,687,437,413,463
+"Random Forest actual (Gini, prof. 5)",0.579,0.5179,0.5628,0.5394,0.5759,0.608,665,459,383,493

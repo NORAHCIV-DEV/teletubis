@@ -72,7 +72,7 @@ export default function Configuracion() {
     if (tab === 'info' && !infoModelo) {
       setLoadingInfo(true);
       fetch('http://localhost:8000/info')
-        .then(r => r.json())
+        .then(r => { if (!r.ok) throw new Error('No se pudo consultar el modelo'); return r.json(); })
         .then(d => setInfoModelo(d))
         .catch(() => setInfoModelo({ error: true }))
         .finally(() => setLoadingInfo(false));
@@ -117,7 +117,7 @@ export default function Configuracion() {
       </header>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0' }}>
+      <div className="config-tabs" style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0' }}>
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} onClick={() => setTab(id)}
             style={{
@@ -263,7 +263,7 @@ export default function Configuracion() {
                 ['Sistema', 'GeoRisk AI'],
                 ['Versión', '1.0.0'],
                 ['Institución', 'UNIFRANZ'],
-                ['Materia', 'Ingeniería de Software 2'],
+                ['Materia', 'Minería de Datos'],
                 ['Metodología', 'CRISP-DM'],
                 ['Frontend', 'React + Vite'],
                 ['Backend', 'FastAPI (Python)'],
@@ -290,7 +290,7 @@ export default function Configuracion() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
                 {[
                   { label: 'Exactitud (Accuracy)', value: `${(infoModelo.accuracy * 100).toFixed(1)}%`, color: '#4caf50', desc: 'Proporción de predicciones correctas' },
-                  { label: 'F1-Score Macro', value: `${(infoModelo.f1_macro * 100).toFixed(1)}%`, color: '#3b82f6', desc: 'Promedio ponderado entre precisión y recall' },
+                  { label: 'F1-Score Macro', value: `${(infoModelo.f1_macro * 100).toFixed(1)}%`, color: '#3b82f6', desc: 'Promedio no ponderado del F1 de cada clase' },
                   { label: 'Estimadores (Árboles)', value: infoModelo.n_estimators, color: '#ff9800', desc: 'Cantidad de árboles en el Random Forest' },
                 ].map(({ label, value, color, desc }) => (
                   <div key={label} style={{ padding: '1.25rem', background: 'rgba(255,255,255,0.03)', borderRadius: '0.75rem', textAlign: 'center', border: `1px solid ${color}33` }}>
@@ -324,7 +324,7 @@ export default function Configuracion() {
             <p style={{ fontSize: '0.88rem', color: '#cbd5e1', lineHeight: 1.8, marginBottom: '1rem' }}>
               <strong>GeoRisk AI</strong> es un sistema de alerta temprana para deslizamientos de tierra en Bolivia,
               desarrollado con Machine Learning. Predice el nivel de riesgo en 4 categorías
-              (Bajo, Moderado, Alto, Muy Alto) basándose en condiciones climáticas y geológicas en tiempo real.
+              (Bajo, Moderado, Alto, Muy Alto) a partir de las variables climáticas y geológicas ingresadas, como demostración académica.
             </p>
             <p style={{ fontSize: '0.88rem', color: '#cbd5e1', lineHeight: 1.8, marginBottom: '1rem' }}>
               El modelo fue entrenado con un dataset sintético de <strong>10,000 registros</strong> que simulan

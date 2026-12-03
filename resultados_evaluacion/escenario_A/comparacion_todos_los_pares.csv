@@ -1,0 +1,11 @@
+modelo_a,modelo_b,diferencia_f1_macro_a_menos_b,ic95_inf,ic95_sup,t,gl,p_valor,p_holm,p_holm_texto,diferencia_significativa_holm_0.05
+Referencia (siempre 'No ocurre'),Regresión logística,-0.2107,-0.228,-0.1934,-26.1029,14,2.83409e-13,2.26727e-12,"< 0,001",True
+Referencia (siempre 'No ocurre'),Árbol de decisión,-0.1839,-0.2102,-0.1577,-15.0354,14,4.93326e-10,3.45328e-09,"< 0,001",True
+Referencia (siempre 'No ocurre'),Random Forest histórico (prof. 10),-0.1967,-0.2097,-0.1838,-32.6486,14,1.29635e-14,1.29635e-13,"< 0,001",True
+Referencia (siempre 'No ocurre'),"Random Forest config. actual (Gini, prof. 5)",-0.2003,-0.2139,-0.1868,-31.6962,14,1.95196e-14,1.75677e-13,"< 0,001",True
+Regresión logística,Árbol de decisión,0.0268,-0.0078,0.0613,1.6618,14,0.118773,0.475091,"0,475",False
+Regresión logística,Random Forest histórico (prof. 10),0.014,-0.0013,0.0293,1.957,14,0.0705972,0.423583,"0,424",False
+Regresión logística,"Random Forest config. actual (Gini, prof. 5)",0.0104,-0.0019,0.0226,1.8191,14,0.0903502,0.451751,"0,452",False
+Árbol de decisión,Random Forest histórico (prof. 10),-0.0128,-0.0392,0.0136,-1.0392,14,0.316306,0.883268,"0,883",False
+Árbol de decisión,"Random Forest config. actual (Gini, prof. 5)",-0.0164,-0.0487,0.0159,-1.0893,14,0.294423,0.883268,"0,883",False
+Random Forest histórico (prof. 10),"Random Forest config. actual (Gini, prof. 5)",-0.0036,-0.0152,0.008,-0.6658,14,0.516367,0.883268,"0,883",False
