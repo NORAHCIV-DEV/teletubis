@@ -1,5 +1,6 @@
 """Pruebas del aporte del Integrante 4: comparación de clasificadores y validación de K-Means."""
 import numpy as np
+from pathlib import Path
 import pandas as pd
 import pytest
 from sklearn.datasets import make_blobs
@@ -83,7 +84,7 @@ def test_evaluar_usa_los_mismos_pliegues_y_metricas_validas():
     assert {"p_holm", "ic95_inf", "ic95_sup"} <= set(res["comparacion"].columns)
     assert all(v < t for t, v in zip(res["particion"]["n_entrenamiento_por_pliegue"],
                                      res["particion"]["n_validacion_por_pliegue"]))
-    pares = res["comparacion"][["modelo_a", "modelo_b"]]
+    pares = res["todos_los_pares"][["modelo_a", "modelo_b"]]
     assert len(set(map(frozenset, pares.itertuples(index=False, name=None)))) == 10
     assert "smote" not in ev.crear_pipeline(ev.construir_modelos()["referencia"]).named_steps
 
@@ -170,3 +171,14 @@ def test_kmeans_estabilidad_perfiles_e_independencia_del_objetivo():
     assert vk.perfiles(otra, limpio, X, k=4)["cantidad"].tolist() == perf["cantidad"].tolist()
     rel = vk.relacion_objetivo(df, limpio, X, k=4)
     assert rel["p_valor"] < 0.05 and 0 <= rel["v_cramer"] <= 1
+
+
+def test_rutas_de_salida_separan_evidencia_historica():
+    for escenario in ("A", "B"):
+        actual = Path("resultados_evaluacion") / "actual" / escenario
+        assert ev.carpeta_escenario(escenario) == actual
+        assert vk.carpeta({"escenario": escenario}) == actual
+    with pytest.raises(ValueError):
+        ev.carpeta_escenario("../historico_v1")
+    with pytest.raises(ValueError):
+        vk.carpeta({"escenario": "../historico_v1"})

@@ -1,9 +1,14 @@
 name: Evaluacion experimental A B
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
     paths:
       - evaluacion_algoritmos.py
+      - preprocesamiento_datos.py
+      - Dataset_10000_Bolivia_Sintetico.py
+      - Dataset_10000_Bolivia_Sintetico_B.py
+      - Evaluacion_Comparativa_Algoritmos.ipynb
+      - docs/INFORME_INTEGRANTE_4_EVALUACION.md
       - validacion_kmeans.py
       - notebooks/Evaluacion_Comparativa_AB.ipynb
       - .github/workflows/evaluacion-ab.yml
