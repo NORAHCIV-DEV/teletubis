@@ -112,8 +112,8 @@ def run_scenario_comparison(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     hash_a = _sha256(root / "Dataset_10000_Bolivia_Sintetico.csv")
     hash_b = _sha256(b_csv)
-    assert hash_b == manifest["dataset_sha256"], "El hash de B no coincide con el manifiesto." 
-    assert list(df_b.columns) == manifest["columns"], "El esquema de B no coincide con el manifiesto." 
+    assert hash_b == manifest["dataset_sha256"], "El hash de B no coincide con el manifiesto."
+    assert list(df_b.columns) == manifest["columns"], "El esquema de B no coincide con el manifiesto."
 
     summary = pd.DataFrame(
         [
