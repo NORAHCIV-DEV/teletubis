@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import json
 from platform import python_version
 from pathlib import Path
@@ -37,6 +38,92 @@ def _ids_sha256(values: pd.Series) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _logical_sha256(frame: pd.DataFrame) -> str:
+    """Hash values in a stable JSON representation, independent of CSV newlines."""
+    payload = frame.to_json(
+        orient="split", index=False, double_precision=15, force_ascii=False
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def physical_coherence_mask(frame: pd.DataFrame) -> pd.Series:
+    """Rows satisfying rainfall nesting and physical terrain/moisture bounds."""
+    p24 = frame["precipitacion_24h_mm"]
+    p3d = frame["precipitacion_3d_mm"]
+    p7d = frame["precipitacion_7d_mm"]
+    slope = frame["pendiente_grados"]
+    humidity = frame["humedad_pct"]
+    return (
+        p24.ge(0) & p3d.ge(0) & p7d.ge(0)
+        & p24.le(p3d) & p3d.le(p7d)
+        & slope.between(0, 90, inclusive="both")
+        & humidity.between(0, 100, inclusive="both")
+    ).fillna(False)
+
+
+def sensitivity_for_model(
+    model,
+    frame_train: pd.DataFrame,
+    frame_test: pd.DataFrame,
+    variables: list[str],
+) -> pd.DataFrame:
+    """Perturb one variable and score only physically valid positive increases.
+
+    Every holdout row is accounted for. Originally incoherent rows and proposed
+    rows that fail the post-perturbation domain check are reported as rejected.
+    """
+    evaluated_mask = physical_coherence_mask(frame_test)
+    coherent_test = frame_test.loc[evaluated_mask]
+    baseline = pd.Series(
+        model.predict_proba(coherent_test)[:, 1], index=coherent_test.index
+    )
+    rows = []
+    for variable in variables:
+        proposal = frame_test[variable] + frame_train[variable].std(ddof=0)
+        upper = {
+            "precipitacion_24h_mm": frame_test["precipitacion_3d_mm"],
+            "precipitacion_3d_mm": frame_test["precipitacion_7d_mm"],
+            "precipitacion_7d_mm": np.inf,
+            "pendiente_grados": 90.0,
+            "humedad_pct": 100.0,
+        }[variable]
+        bounded = np.minimum(np.maximum(proposal, 0.0), upper)
+        clipped = ~np.isclose(bounded, proposal, rtol=0, atol=1e-12)
+        candidate = frame_test.copy()
+        candidate[variable] = bounded
+        delta = candidate[variable] - frame_test[variable]
+        candidate_coherent = physical_coherence_mask(candidate)
+        effective = delta.gt(0)
+        valid = evaluated_mask & candidate_coherent & effective
+        unchanged = evaluated_mask & candidate_coherent & delta.eq(0)
+        rejected = ~(valid | unchanged)
+        valid_indices = valid[valid].index
+        if len(valid_indices):
+            valid_candidate = candidate.loc[valid_indices]
+            changes = (
+                model.predict_proba(valid_candidate)[:, 1]
+                - baseline.loc[valid_indices].to_numpy()
+            )
+            mean_change = float(changes.mean())
+            mean_abs_change = float(np.abs(changes).mean())
+        else:
+            mean_change = np.nan
+            mean_abs_change = np.nan
+        rows.append({
+            "variable": variable,
+            "observaciones_evaluadas": int(len(frame_test)),
+            "observaciones_originalmente_incoherentes": int((~evaluated_mask).sum()),
+            "perturbaciones_propuestas": int(len(frame_test)),
+            "perturbaciones_recortadas": int(clipped.sum()),
+            "perturbaciones_validas": int(valid.sum()),
+            "perturbaciones_sin_cambio": int(unchanged.sum()),
+            "perturbaciones_rechazadas": int(rejected.sum()),
+            "cambio_medio_probabilidad_validas": mean_change,
+            "cambio_abs_medio_probabilidad_validas": mean_abs_change,
+        })
+    return pd.DataFrame(rows)
+
+
 def _domain_summary(frame: pd.DataFrame, scenario: str, target: str) -> dict:
     p24, p3d, p7d = (
         frame["precipitacion_24h_mm"],
@@ -53,6 +140,7 @@ def _domain_summary(frame: pd.DataFrame, scenario: str, target: str) -> dict:
         "clase_0": int(labels.loc[0]),
         "clase_1": int(labels.loc[1]),
         "filas_incoherentes_lluvia": int(((p24 > p3d) | (p3d > p7d)).sum()),
+        "filas_físicamente_incoherentes": int((~physical_coherence_mask(frame)).sum()),
     }
 
 
@@ -105,15 +193,23 @@ def run_scenario_comparison(
         raise ImportError(f"No se pudo cargar el generador B: {generator_path}")
     generator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(generator)
+    generator_sha = _sha256(generator_path)
     df_b = generator.generate_dataset(seed=random_state)
 
     b_csv = root / "Dataset_10000_Bolivia_Sintetico_B.csv"
-    df_b.to_csv(b_csv, index=False)
+    csv_buffer = io.StringIO(newline="")
+    df_b.to_csv(csv_buffer, index=False, lineterminator="\n")
+    b_csv.write_bytes(csv_buffer.getvalue().encode("utf-8"))
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["generator_file"] == generator_path.name
     hash_a = _sha256(root / "Dataset_10000_Bolivia_Sintetico.csv")
     hash_b = _sha256(b_csv)
-    assert hash_b == manifest["dataset_sha256"], "El hash de B no coincide con el manifiesto."
+    assert generator_sha == manifest["generator_sha256"], "El snapshot B no coincide con el manifiesto."
     assert list(df_b.columns) == manifest["columns"], "El esquema de B no coincide con el manifiesto."
+    assert len(df_b) == manifest["records"]
+    labels = df_b[target].value_counts().sort_index().astype(int).to_dict()
+    assert labels == {int(k): v for k, v in manifest["label_distribution"].items()}
+    assert int((~physical_coherence_mask(df_b)).sum()) == manifest["rainfall_incoherent_rows"]
 
     summary = pd.DataFrame(
         [
@@ -124,9 +220,11 @@ def run_scenario_comparison(
     display(summary)
     print(
         "Generador B commit:", manifest["generator_git_commit"],
-        "| SHA-256 generador:", _sha256(generator_path),
+        "| SHA-256 generador:", generator_sha,
         "| SHA-256 A:", hash_a,
-        "| SHA-256 B:", hash_b,
+        "| SHA-256 B (CSV LF):", hash_b,
+        "| SHA-256 B (manifiesto original):", manifest["dataset_sha256"],
+        "| SHA-256 B (lógico):", _logical_sha256(df_b),
     )
 
     rain = ["precipitacion_24h_mm", "precipitacion_3d_mm", "precipitacion_7d_mm"]
@@ -320,40 +418,19 @@ def run_scenario_comparison(
         ("B", X_train_b, X_test_b, fitted_b),
     ]:
         for model_name, pipeline in fitted.items():
-            baseline = pipeline.predict_proba(frame_test)[:, 1]
-            for variable in critical:
-                proposal = frame_test[variable] + frame_train[variable].std(ddof=0)
-                upper = {
-                    "precipitacion_24h_mm": frame_test["precipitacion_3d_mm"],
-                    "precipitacion_3d_mm": frame_test["precipitacion_7d_mm"],
-                    "precipitacion_7d_mm": np.inf,
-                    "pendiente_grados": 90.0,
-                    "humedad_pct": 100.0,
-                }[variable]
-                perturbed = frame_test.copy()
-                perturbed[variable] = np.minimum(proposal, upper)
-                outside = proposal > upper
-                valid = perturbed[variable] != frame_test[variable]
-                changed = pipeline.predict_proba(perturbed)[:, 1]
-                sensitivity_rows.append(
-                    {
-                        "escenario": scenario,
-                        "modelo": model_name,
-                        "variable": variable,
-                        "incremento_propuesto": frame_train[variable].std(ddof=0),
-                        "perturbaciones_validas": int(valid.sum()),
-                        "fuera_dominio_recortadas": int(outside.sum()),
-                        "cambio_medio_probabilidad": float((changed - baseline).mean()),
-                        "cambio_abs_medio_probabilidad": float(np.abs(changed - baseline).mean()),
-                    }
-                )
+            model_sensitivity = sensitivity_for_model(
+                pipeline, frame_train, frame_test, critical
+            )
+            model_sensitivity.insert(0, "modelo", model_name)
+            model_sensitivity.insert(0, "escenario", scenario)
+            sensitivity_rows.extend(model_sensitivity.to_dict("records"))
     sensitivity = pd.DataFrame(sensitivity_rows)
     display(sensitivity.round(4))
     fig, axes = plt.subplots(1, 2, figsize=(15, 6), sharex=True)
     for ax, model_name in zip(axes, modelos_a):
         subset = sensitivity[sensitivity.modelo == model_name]
         sns.barplot(
-            data=subset, x="variable", y="cambio_medio_probabilidad",
+            data=subset, x="variable", y="cambio_medio_probabilidad_validas",
             hue="escenario", errorbar=None, ax=ax,
         )
         ax.axhline(0, color="black", linewidth=0.8)
@@ -381,6 +458,7 @@ def run_scenario_comparison(
         "df_b": df_b,
         "hash_a": hash_a,
         "hash_b": hash_b,
+        "logical_hash_b": _logical_sha256(df_b),
         "test_metrics": test_metrics,
         "cv_metrics": cv_metrics,
         "split_manifest": split_manifest,

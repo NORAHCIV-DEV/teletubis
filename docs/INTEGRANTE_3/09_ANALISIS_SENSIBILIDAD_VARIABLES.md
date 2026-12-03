@@ -2,48 +2,41 @@
 
 ## Método corregido
 
-Se propuso aumentar una variable por fila en una desviación estándar calculada exclusivamente con train. Antes de predecir, los valores se restringieron al dominio físico: lluvia 24 h no supera la acumulada de 3 días, lluvia 3 días no supera la de 7 días, pendiente no supera 90° y humedad no supera 100 %. La lluvia de 7 días no tiene un máximo físico fijado por el simulador. Se contaron por separado los valores propuestos fuera de dominio (recortados) y las filas que conservaron un cambio efectivo. Los resultados describen sensibilidad local del modelo; no son correlaciones, importancia predictiva ni efectos causales.
+Cada variable se aumentó por una desviación estándar calculada solo en train y se recortó a sus límites. Una fila es físicamente válida únicamente si todas las lluvias son no negativas y anidadas (`24 h <= 3 días <= 7 días`), la pendiente está entre 0° y 90° y la humedad entre 0 % y 100 %. Para sensibilidad se excluyen y cuentan las filas del holdout originalmente incoherentes; siguen presentes en el EDA y el dataset A no se modifica. Una perturbación válida debe conservar toda la coherencia física y aumentar efectivamente la variable. Los valores sin cambio y rechazados se reportan por separado; el cambio medio de probabilidad se calcula solo sobre perturbaciones válidas. Estos resultados describen sensibilidad local, no correlación, importancia predictiva ni causalidad.
 
-## Cambio medio en probabilidad positiva
+## Resultados de sensibilidad A/B
 
-| Variable aumentada en +1 desviación estándar | Incremento (unidad) | Árbol | Regresión Logística |
-|---|---:|---:|---:|
-| Precipitación 24 h | 14,7626 mm | -0,0062 | -0,0018 |
-| Precipitación 3 días | 44,2340 mm | -0,0109 | -0,0010 |
-| Precipitación 7 días | 215,2328 mm | +0,0781 | +0,0581 |
-| Pendiente | 14,8457° | +0,0481 | +0,0664 |
-| Humedad del suelo | 19,3958 puntos porcentuales | +0,0318 | +0,0391 |
+Cada modelo evaluó 2.000 filas de test por escenario y propuso una perturbación por fila y variable. En A, 954 filas de test eran originalmente incoherentes y quedaron excluidas del cálculo; siguen en el EDA y el CSV original no se alteró. B tuvo cero filas incoherentes. Los conteos por variable son iguales para ambos modelos:
 
-Para el Árbol, el cambio absoluto medio de probabilidad fue 0,0961 para lluvia 24h, 0,1032 para lluvia 3d, 0,2407 para lluvia 7d, 0,2712 para pendiente y 0,2041 para humedad. La respuesta local del árbol puede no ser monótona por sus divisiones discretas; por eso cambios medios pequeños o negativos no contradicen sus importancias de características.
+| Escenario | Variable | Evaluadas / incoherentes originales | Propuestas | Recortadas | Válidas | Sin cambio | Rechazadas |
+|---|---|---:|---:|---:|---:|---:|---:|
+| A | Precipitación 24 h | 2.000 / 954 | 2.000 | 939 | 1.046 | 0 | 954 |
+| A | Precipitación 3 días | 2.000 / 954 | 2.000 | 880 | 1.046 | 0 | 954 |
+| A | Precipitación 7 días | 2.000 / 954 | 2.000 | 0 | 1.046 | 0 | 954 |
+| A | Pendiente | 2.000 / 954 | 2.000 | 3 | 1.046 | 0 | 954 |
+| A | Humedad | 2.000 / 954 | 2.000 | 321 | 1.013 | 33 | 954 |
+| B | Precipitación 24 h | 2.000 / 0 | 2.000 | 551 | 2.000 | 0 | 0 |
+| B | Precipitación 3 días | 2.000 / 0 | 2.000 | 18 | 2.000 | 0 | 0 |
+| B | Precipitación 7 días | 2.000 / 0 | 2.000 | 0 | 2.000 | 0 | 0 |
+| B | Pendiente | 2.000 / 0 | 2.000 | 3 | 2.000 | 0 | 0 |
+| B | Humedad | 2.000 / 0 | 2.000 | 320 | 1.962 | 38 | 0 |
 
-## Cambio de proporción de predicciones positivas
+El cambio medio de probabilidad se calcula solo en las filas válidas:
 
-| Modelo | Base | +1 DE precip. 7d | +1 DE pendiente | +1 DE humedad |
-|---|---:|---:|---:|---:|
-| Árbol de Decisión | 43,70 % | 54,15 % | 52,45 % | 48,85 % |
-| Regresión Logística | 24,70 % | 45,90 % | 49,65 % | 35,65 % |
+| Escenario | Variable | Árbol | Regresión logística |
+|---|---|---:|---:|
+| A | Precipitación 24 h | -0,0019 | -0,0041 |
+| A | Precipitación 3 días | -0,0154 | -0,0021 |
+| A | Precipitación 7 días | +0,0889 | +0,0581 |
+| A | Pendiente | +0,0487 | +0,0664 |
+| A | Humedad | +0,0406 | +0,0374 |
+| B | Precipitación 24 h | -0,0028 | -0,0063 |
+| B | Precipitación 3 días | +0,0076 | +0,0032 |
+| B | Precipitación 7 días | +0,0619 | +0,0744 |
+| B | Pendiente | +0,0658 | +0,0596 |
+| B | Humedad | +0,0473 | +0,0487 |
 
-| Variable | Valores fuera de dominio recortados por modelo | Filas con perturbación efectiva por modelo |
-|---|---:|---:|
-| Precipitación 24 h | 939 | 2.000 |
-| Precipitación 3 días | 880 | 2.000 |
-| Precipitación 7 días | 0 | 2.000 |
-| Pendiente | 3 | 2.000 |
-| Humedad | 321 | 1.948 |
-
-Los conteos por modelo son idénticos. Las perturbaciones recortadas se mantienen dentro del dominio; no se interpretan como el incremento completo de una desviación estándar. Las variables con mayores cambios observados siguen siendo precipitación 7d, pendiente y humedad, pero los valores son específicos a estos modelos y datos sintéticos.
-
-## Sensibilidad en escenario B
-
-| Variable | Árbol: cambio medio | Regresión Logística: cambio medio | Valores fuera de dominio recortados |
-|---|---:|---:|---:|
-| Precipitación 24 h | -0,0028 | -0,0063 | 551 |
-| Precipitación 3 días | +0,0076 | +0,0032 | 18 |
-| Precipitación 7 días | +0,0619 | +0,0744 | 0 |
-| Pendiente | +0,0658 | +0,0596 | 3 |
-| Humedad | +0,0464 | +0,0478 | 320 |
-
-Se conservaron 2.000 cambios válidos por variable salvo humedad, con 1.962, debido al límite de 100 %. Los valores fuera de dominio recortados son iguales para ambos modelos dentro de cada escenario.
+Los promedios anteriores que incluían filas no verificadas se sustituyen por estos resultados restringidos. Se interpretan como sensibilidad local del modelo en observaciones físicamente coherentes.
 
 ## Importancia y coeficientes
 

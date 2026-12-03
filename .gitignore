@@ -12,6 +12,7 @@ artifacts/
 
 # Datasets grandes
 Dataset_10000_Bolivia_Sintetico.csv
+Dataset_10000_Bolivia_Sintetico_B.csv
 
 # Jupyter
 .ipynb_checkpoints/
