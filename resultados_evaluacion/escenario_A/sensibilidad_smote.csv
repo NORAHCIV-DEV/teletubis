@@ -1,0 +1,6 @@
+modelo,f1_macro_con_smote,f1_macro_sin_smote,recall_con_smote,recall_sin_smote,roc_auc_con_smote,roc_auc_sin_smote,mejor_por_f1_macro_con_smote,mejor_por_f1_macro_sin_smote
+Referencia (siempre 'No ocurre'),0.3597,0.3597,0.0,0.0,0.5,0.5,False,False
+Regresión logística,0.5704,0.5398,0.5512,0.3064,0.604,0.6045,True,False
+Árbol de decisión,0.5436,0.5364,0.6091,0.3153,0.5757,0.5819,False,False
+Random Forest histórico (prof. 10),0.5564,0.5654,0.553,0.4873,0.5862,0.5916,False,False
+"Random Forest config. actual (Gini, prof. 5)",0.56,0.5731,0.579,0.5334,0.5962,0.6017,False,True
