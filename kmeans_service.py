@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,9 @@ import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
+from preprocesamiento_datos import (
+    NUMERIC_LIMITS, logical_csv_sha256, verify_scenario_dataset,
+)
 
 FEATURES = ["precipitacion_24h_mm", "precipitacion_3d_mm", "precipitacion_7d_mm",
             "pendiente_grados", "elevacion_m", "humedad_pct"]
@@ -43,13 +47,22 @@ def _prepare(df: pd.DataFrame) -> pd.DataFrame:
     if missing:
         raise ValueError(f"Faltan columnas requeridas: {', '.join(missing)}")
     data = df[FEATURES].apply(pd.to_numeric, errors="coerce")
-    data = data.replace([np.inf, -np.inf], np.nan).dropna().drop_duplicates()
+    data = data.replace([np.inf, -np.inf], np.nan)
+    for column in FEATURES:
+        low, high = NUMERIC_LIMITS[column]
+        data[column] = data[column].where(data[column].between(low, high))
+        median = data[column].median()
+        if pd.isna(median):
+            raise ValueError(f"No hay valores validos para {column}")
+        data[column] = data[column].fillna(median)
     if len(data) < 10:
         raise ValueError("Se requieren al menos 10 registros validos para entrenar K-Means")
     variable = data.nunique() > 1
     if not variable.all():
         raise ValueError(f"Caracteristicas constantes: {data.columns[~variable].tolist()}")
-    return data.clip(data.quantile(0.01), data.quantile(0.99), axis=1)
+    # K-Means usa solo predictores; no inspecciona ni filtra por etiquetas.
+    # Los extremos plausibles se conservan.
+    return data
 
 
 def _names(profiles: list[dict[str, Any]]) -> dict[int, dict[str, str]]:
@@ -90,8 +103,16 @@ def _names(profiles: list[dict[str, Any]]) -> dict[int, dict[str, str]]:
 
 
 def train(dataset_path: Path, artifact_dir: Path, k_min: int = 2, k_max: int = 6,
-          target_k: int = 4) -> dict[str, Any]:
+          target_k: int = 4, *, scenario: str) -> dict[str, Any]:
+    if scenario not in {"A", "B"}:
+        raise ValueError("Indica scenario='A' o scenario='B' explícitamente.")
+    generator_manifest = verify_scenario_dataset(Path(dataset_path), scenario)
     raw = pd.read_csv(dataset_path)
+    if generator_manifest is not None:
+        if int(generator_manifest.get("records", -1)) != len(raw):
+            raise ValueError("El número de filas del CSV no coincide con el manifiesto B.")
+        if generator_manifest.get("columns") != raw.columns.tolist():
+            raise ValueError("El esquema del CSV no coincide con el manifiesto B.")
     clean = _prepare(raw)
     scaler = StandardScaler()
     scaled = scaler.fit_transform(clean)
@@ -124,6 +145,9 @@ def train(dataset_path: Path, artifact_dir: Path, k_min: int = 2, k_max: int = 6
     trained_at = datetime.now(timezone.utc).isoformat()
     metadata = {"version": trained_at.replace(":", "").replace("-", ""),
                 "algorithm": "KMeans", "trained_at": trained_at, "dataset": dataset_path.name,
+                "scenario": scenario,
+                "dataset_sha256": hashlib.sha256(Path(dataset_path).read_bytes()).hexdigest(),
+                "dataset_logical_sha256": logical_csv_sha256(Path(dataset_path)),
                 "records": int(len(clean)), "features": FEATURES, "selected_k": target_k,
                 "dataset_origin": {
                     "tipo": "sintetico",
@@ -134,6 +158,7 @@ def train(dataset_path: Path, artifact_dir: Path, k_min: int = 2, k_max: int = 6
                 "selection_reason": "Cuatro perfiles para el analisis H4 de Data Storytelling y Gestalt",
                 "silhouette": selected["silhouette"], "wcss": selected["wcss"],
                 "candidates": candidates, "segments": profiles}
+    metadata["label_dependency"] = False
     artifact_dir.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, artifact_dir / "kmeans_model.joblib")
     joblib.dump(scaler, artifact_dir / "kmeans_scaler.joblib")
@@ -157,3 +182,4 @@ class Segmenter:
                 "descripcion": segment["descripcion"],
                 "diferenciador": segment.get("diferenciador"),
                 "modelo_version": self.metadata["version"]}
+
