@@ -77,7 +77,7 @@ def construir_modelos():
       min_samples_split=10). Es el modelo que hoy sirve la API.
     """
     return {
-        "referencia": DummyClassifier(strategy="constant", constant=0),
+        "referencia": DummyClassifier(strategy="constant", constant=0, random_state=SEMILLA),
         "logistica": LogisticRegression(random_state=SEMILLA, max_iter=1000),
         "arbol": DecisionTreeClassifier(max_depth=5, min_samples_leaf=15, random_state=SEMILLA),
         "rf_anterior": RandomForestClassifier(n_estimators=100, max_depth=10,
@@ -298,16 +298,15 @@ def verificar_reproducibilidad(X, y, **kwargs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--dataset", default=DATASET)
-    parser.add_argument("--salida", default=SALIDA)
+    # Rutas fijas dentro del proyecto: no se aceptan carpetas externas por línea de comandos
     parser.add_argument("--verificar", action="store_true",
                         help="repite toda la evaluación y comprueba que da lo mismo")
     args = parser.parse_args()
 
-    X, y = cargar_datos(args.dataset)
+    X, y = cargar_datos()
     res = evaluar(X, y)
-    guardar_tablas(res, args.salida)
-    graficar(res, args.salida)
+    guardar_tablas(res)
+    graficar(res)
 
     pd.set_option("display.width", 200)
     pd.set_option("display.max_columns", 30)

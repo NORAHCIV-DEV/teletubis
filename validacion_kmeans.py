@@ -126,9 +126,9 @@ def perfiles(crudo, limpio, X, k=K_SISTEMA):
 def relacion_objetivo(crudo, limpio, X, k=K_SISTEMA):
     """Prueba chi-cuadrado: ¿la tasa de deslizamiento cambia según el grupo?"""
     grupos = entrenar(X, k).labels_
-    tabla = pd.crosstab(grupos, crudo.loc[limpio.index, "deslizamiento_ocurrido"].values)
+    tabla = pd.crosstab(grupos, crudo.loc[limpio.index, "deslizamiento_ocurrido"].to_numpy())
     chi2, p, gl, _ = chi2_contingency(tabla)
-    n = tabla.values.sum()
+    n = tabla.to_numpy().sum()
     v_cramer = float(np.sqrt(chi2 / (n * (min(tabla.shape) - 1))))
     return {"chi2": round(float(chi2), 2), "gl": int(gl), "p_valor": float(p),
             "v_cramer": round(v_cramer, 4)}
@@ -236,12 +236,11 @@ def resumen_texto(res):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--dataset", default=DATASET)
-    parser.add_argument("--salida", default=SALIDA)
-    args = parser.parse_args()
-    res = evaluar(args.dataset)
-    guardar(res, args.salida)
-    graficar(res, args.salida)
+    # Rutas fijas dentro del proyecto: no se aceptan carpetas externas por línea de comandos
+    parser.parse_args()
+    res = evaluar()
+    guardar(res)
+    graficar(res)
     print(resumen_texto(res))
     print("\nPerfiles con K=4 (tasa general de deslizamiento:", res["tasa_general_pct"], "%):")
     print(res["perfiles"].to_string(index=False))
