@@ -15,14 +15,15 @@ tiene exactitud, recall ni F1). Por eso se valida aparte, con métricas propias 
      chi-cuadrado (solo para interpretar: la ocurrencia NO se usa para formar los grupos).
 
 Importante: usa el mismo preprocesamiento que el sistema (`kmeans_service._prepare`: seis
-variables, sin nulos ni duplicados, recorte al percentil 1-99 y estandarización). No modifica
+variables, validación de rangos, mediana para faltantes y estandarización; sin recorte de extremos plausibles). No modifica
 train_kmeans.py, kmeans_service.py ni la API.
 
 Uso (desde la carpeta del proyecto):
-    python validacion_kmeans.py      # genera resultados_evaluacion/kmeans_*.csv y 2 gráficos
+    python validacion_kmeans.py --scenario B      # genera resultados_evaluacion/kmeans_*.csv y 2 gráficos
 """
 import argparse
-import runpy
+import json
+from importlib.metadata import version
 import sys
 from pathlib import Path
 
@@ -39,6 +40,8 @@ from sklearn.metrics import (adjusted_rand_score, calinski_harabasz_score,
 from sklearn.preprocessing import StandardScaler
 
 from kmeans_service import FEATURES, _names, _prepare
+from preprocesamiento_datos import verify_scenario_dataset, sha256_file, logical_csv_sha256
+from evaluacion_algoritmos import DATASETS, cargar_datos
 
 SEMILLA = 42
 DATASET = "Dataset_10000_Bolivia_Sintetico.csv"
@@ -48,11 +51,10 @@ K_RANGO = range(2, 9)
 MUESTRA_SILHOUETTE = 4000          # Silhouette sobre 4.000 puntos fijos (el cálculo completo es lento)
 
 
-def cargar(ruta=DATASET):
+def cargar(ruta=DATASET, *, scenario="A"):
     """Devuelve el dataset original, los datos limpios y los datos estandarizados."""
     ruta = Path(ruta)
-    if not ruta.exists():
-        runpy.run_path("Dataset_10000_Bolivia_Sintetico.py")
+    cargar_datos(ruta, scenario=scenario)
     crudo = pd.read_csv(ruta)
     limpio = _prepare(crudo)
     escalado = StandardScaler().fit_transform(limpio)
@@ -93,14 +95,14 @@ def estabilidad_semillas(X, k=K_SISTEMA, semillas=range(10)):
     return pd.DataFrame(filas)
 
 
-def estabilidad_submuestras(X, ks=range(2, 7), repeticiones=20, fraccion=0.8):
-    """Entrena con el 80 % de los registros y asigna el 100 %; compara con el modelo completo."""
+def estabilidad_submuestras(X, ks=range(2, 9), repeticiones=20, fraccion=0.8):
+    """Estabilidad condicional con escalado fijo en todo el conjunto; no estima generalización."""
     rng = np.random.default_rng(SEMILLA)
+    samples = [rng.choice(len(X), size=int(fraccion * len(X)), replace=False) for _ in range(repeticiones)]
     filas = []
     for k in ks:
         completo = entrenar(X, k).labels_
-        for r in range(repeticiones):
-            idx = rng.choice(len(X), size=int(fraccion * len(X)), replace=False)
+        for r, idx in enumerate(samples):
             parcial = entrenar(X[idx], k).predict(X)
             filas.append({"k": k, "repeticion": r,
                           "ari_vs_modelo_completo": round(float(adjusted_rand_score(completo, parcial)), 4)})
@@ -134,8 +136,8 @@ def relacion_objetivo(crudo, limpio, X, k=K_SISTEMA):
             "v_cramer": round(v_cramer, 4)}
 
 
-def evaluar(ruta=DATASET):
-    crudo, limpio, X = cargar(ruta)
+def evaluar(ruta=DATASET, *, scenario="A"):
+    crudo, limpio, X = cargar(ruta, scenario=scenario)
     return {
         "chi2": relacion_objetivo(crudo, limpio, X),
         "registros": len(X),
@@ -149,7 +151,7 @@ def evaluar(ruta=DATASET):
 
 def guardar(res, salida=SALIDA):
     salida = Path(salida)
-    salida.mkdir(exist_ok=True)
+    salida.mkdir(parents=True, exist_ok=True)
     res["por_k"].to_csv(salida / "kmeans_metricas_por_k.csv", index=False)
     res["semillas"].to_csv(salida / "kmeans_estabilidad_semillas.csv", index=False)
     res["submuestras"].to_csv(salida / "kmeans_estabilidad_submuestras.csv", index=False)
@@ -200,7 +202,7 @@ def graficar(res, salida=SALIDA):
         mediana.set_color("#111827")
     ax.axhline(0.8, color=gris, linestyle="--", linewidth=1)
     ax.set_xlim(0.5, len(ks) + 1.4)
-    ax.text(len(ks) + 0.6, 0.8, "0,8 =\nmuy estable", va="center", ha="left",
+    ax.text(len(ks) + 0.6, 0.8, "0,8 =\nreferencia visual", va="center", ha="left",
             fontsize=8, color="#4b5563")
     ax.set_ylim(min(0.0, s["ari_vs_modelo_completo"].min() - 0.05), 1.05)
     ax.set_xlabel("Número de grupos (K)")
@@ -233,17 +235,26 @@ def resumen_texto(res):
     return "\n".join(lineas)
 
 
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    # Rutas fijas dentro del proyecto: no se aceptan carpetas externas por línea de comandos
-    parser.parse_args()
-    res = evaluar()
-    guardar(res)
-    graficar(res)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scenario", choices=["A", "B"], required=True)
+    args = parser.parse_args()
+    path = Path(DATASETS[args.scenario])
+    res = evaluar(path, scenario=args.scenario)
+    out = Path(SALIDA) / "actual" / args.scenario
+    guardar(res, out)
+    graficar(res, out)
+    (out / "protocolo_kmeans.json").write_text(json.dumps({
+        "scenario": args.scenario, "dataset_sha256": sha256_file(path),
+        "dataset_logical_sha256": logical_csv_sha256(path), "seed": SEMILLA,
+        "k_range": list(K_RANGO), "k_served": K_SISTEMA, "n_init": 10,
+        "silhouette_sample": MUESTRA_SILHOUETTE, "seed_trials_k4": 10,
+        "subsample_trials_per_k": 20, "subsample_fraction": .8,
+        "subsample_preprocessing": "fixed full-data preprocessing; conditional clustering stability",
+        "versions": {name: version(name) for name in ("numpy", "pandas", "scikit-learn", "scipy")},
+    }, indent=2), encoding="utf-8")
     print(resumen_texto(res))
-    print("\nPerfiles con K=4 (tasa general de deslizamiento:", res["tasa_general_pct"], "%):")
-    print(res["perfiles"].to_string(index=False))
 
 
 if __name__ == "__main__":

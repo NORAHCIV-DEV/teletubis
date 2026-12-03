@@ -1,0 +1,114 @@
+{
+  "scenario": "B",
+  "generator_version": "scenario-b-coherent-rain-v1",
+  "dataset_sha256": "7cd2529e65571a0b6138639fe2f9bdf3a4101ee3353eb2a177e06d7fa8e28cc7",
+  "registros_originales": 10000,
+  "registros_finales": 10000,
+  "filas_eliminadas": 0,
+  "nulos_originales_por_columna": {},
+  "no_numericos_por_columna": {
+    "precipitacion_24h_mm": 0,
+    "precipitacion_3d_mm": 0,
+    "precipitacion_7d_mm": 0,
+    "pendiente_grados": 0,
+    "elevacion_m": 0,
+    "humedad_pct": 0,
+    "indice_riesgo_deslizamiento": 0,
+    "deslizamiento_ocurrido": 0,
+    "id_registro": 0
+  },
+  "infinitos_por_columna": {
+    "precipitacion_24h_mm": 0,
+    "precipitacion_3d_mm": 0,
+    "precipitacion_7d_mm": 0,
+    "pendiente_grados": 0,
+    "elevacion_m": 0,
+    "humedad_pct": 0,
+    "indice_riesgo_deslizamiento": 0,
+    "deslizamiento_ocurrido": 0,
+    "id_registro": 0
+  },
+  "fuera_de_rango_por_columna": {
+    "precipitacion_24h_mm": 0,
+    "precipitacion_3d_mm": 0,
+    "precipitacion_7d_mm": 0,
+    "pendiente_grados": 0,
+    "elevacion_m": 0,
+    "humedad_pct": 0,
+    "indice_riesgo_deslizamiento": 0
+  },
+  "duplicados_exactos_eliminados": 0,
+  "ids_invalidos_eliminados": 0,
+  "ids_repetidos_excluidos": 0,
+  "ids_contradictorios": [],
+  "ids_con_etiquetas_contradictorias": [],
+  "etiquetas_invalidas_excluidas": 0,
+  "detalle_etiquetas_invalidas": {
+    "faltante": 0,
+    "no_numerica": 0,
+    "infinita": 0,
+    "fraccionaria": 0,
+    "fuera_de_0_1": 0
+  },
+  "categorias_normalizadas_por_columna": {
+    "departamento": 0,
+    "tipo_suelo": 0,
+    "geologia": 0
+  },
+  "categorias_desconocidas_convertidas_a_faltantes": {
+    "departamento": 0,
+    "tipo_suelo": 0,
+    "geologia": 0
+  },
+  "coherencia_precipitaciones_antes": {
+    "filas_24h_mayor_3d": 0,
+    "filas_3d_mayor_7d": 0,
+    "filas_incoherentes": 0,
+    "porcentaje_incoherente": 0.0,
+    "registros_completos_evaluados": 10000
+  },
+  "coherencia_precipitaciones_despues_integridad": {
+    "filas_24h_mayor_3d": 0,
+    "filas_3d_mayor_7d": 0,
+    "filas_incoherentes": 0,
+    "porcentaje_incoherente": 0.0,
+    "registros_completos_evaluados": 10000
+  },
+  "atipicos_iqr_antes": {
+    "valores_por_columna": {
+      "precipitacion_24h_mm": 544,
+      "precipitacion_3d_mm": 260,
+      "precipitacion_7d_mm": 1066,
+      "pendiente_grados": 31,
+      "elevacion_m": 0,
+      "humedad_pct": 28
+    },
+    "valores_atipicos_detectados": 1929,
+    "filas_afectadas": 1726
+  },
+  "atipicos_iqr_despues_integridad": {
+    "valores_por_columna": {
+      "precipitacion_24h_mm": 544,
+      "precipitacion_3d_mm": 260,
+      "precipitacion_7d_mm": 1066,
+      "pendiente_grados": 31,
+      "elevacion_m": 0,
+      "humedad_pct": 28
+    },
+    "valores_atipicos_detectados": 1929,
+    "filas_afectadas": 1726
+  },
+  "eventos_extremos_plausibles": {
+    "criterio": "precipitacion_7d_mm >= 500 mm; indicador descriptivo, no regla de exclusión",
+    "cantidad": 1008,
+    "preservados_por_integridad": true
+  },
+  "filas_con_algun_valor_corregible": 0,
+  "nota": "La integridad no ajusta estadísticas. Imputadores, codificador, scaler y límites opcionales se ajustan solo con X_train.",
+  "partition": {
+    "partition_id": "stratified_group_kfold_5_seed_42_fold_0",
+    "train_records": 8000,
+    "evaluation_records": 2000,
+    "equivalent_groups_overlap": 0
+  }
+}

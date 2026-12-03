@@ -1,13 +1,16 @@
 # GeoRisk AI - Sistema de Alerta de Deslizamientos
 
-Proyecto de la materia **Ingeniería de Software 2** en UNIFRANZ. Es un sistema web que predice el riesgo de deslizamientos de tierra en Bolivia usando datos climáticos y geológicos.
+Proyecto académico de la materia **Minería de Datos** en UNIFRANZ. Su objetivo es explorar patrones geoclimáticos y evaluar clasificadores sobre datos sintéticos de Bolivia. No es un sistema de alerta operativa ni una validación del riesgo real.
 
 ## Equipo y trazabilidad
 
 | Integrante | Usuario GitHub | Rol | Rama / aporte |
 |---|---|---|---|
-| Clara Machicado | Por completar | Administradora | Coordinacion e integracion del proyecto |
-| Juan (apellido por completar) | `@NORAHCIV-DEV` | Colaborador | `feat/flujo-profesional-georisk`: Gini, pruebas y flujo Git |
+| Integrante 1 (nombre por confirmar) | `@NORAHCIV-DEV` | Administrador | PR #2 integrado; `feat/optimizacion-random-forest` experimental pendiente de publicación |
+| Integrante 2 (nombre por confirmar) | `@foxliyon26-alt` | Colaborador | `fix/preprocesamiento-datos`: calidad, escenario B y preprocesamiento (PR #5 integrado) |
+| Jadde Jhalenny Choque Chavez | `@JADDE2005` | Colaborador | `feat/analisis-sensibilidad`: EDA y sensibilidad A/B (PR #4 abierto) |
+| Clareth Machicado Huanca | `@clarethmachicadohuanca73-collab` | Colaborador | `feat/comparacion-algoritmos`: evaluación supervisada y K-Means (PR #7 abierto) |
+| Integrante 5 (nombre por confirmar) | `@ejuanangel31-coder` | Colaborador | `feat/visualizacion-resultados`: resultados y Data Storytelling (PR #6 integrado) |
 
 > Los nombres completos y usuarios pendientes deben ser completados por sus
 > propietarios. Cada integrante debe realizar commits y abrir su Pull Request desde
@@ -36,18 +39,21 @@ Los cuatro perfiles tienen nombres basados en su rasgo dominante: **Saturación 
 
 ### 1. Backend (FastAPI)
 ```bash
-cd caso8
-pip install -r requirements.txt
-python Dataset_10000_Bolivia_Sintetico.py
-python train_model.py      # Random Forest con Gini y genera sus artefactos
-python train_kmeans.py     # genera la segmentación geoclimática
+git clone https://github.com/NORAHCIV-DEV/teletubis.git
+cd teletubis
+git switch develop
+python -m pip install -r requirements.txt
+python Dataset_10000_Bolivia_Sintetico_B.py
+python preprocesamiento_datos.py --scenario B
+python train_model.py --scenario B
+python train_kmeans.py --scenario B
 uvicorn app:app --port 8000
 ```
 
 ### 2. Frontend (React)
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -55,7 +61,7 @@ El frontend corre en `http://localhost:5173` y el backend en `http://localhost:8
 
 ## Estructura del proyecto
 ```
-caso8/
+teletubis/
 ├── app.py                    # API FastAPI
 ├── train_model.py            # Entrenamiento del modelo
 ├── train_kmeans.py           # Entrenamiento de segmentos K-Means
@@ -72,7 +78,8 @@ caso8/
 │   │       ├── MapaZonas.jsx
 │   │       ├── Historial.jsx
 │   │       ├── Configuracion.jsx
-│   │       └── Segmentacion.jsx
+│   │       ├── Segmentacion.jsx
+│   │       └── Resultados.jsx
 │   └── package.json
 └── .gitignore
 ```
@@ -81,6 +88,16 @@ caso8/
 - Los archivos `.joblib` (modelo entrenado) no se suben a git porque pesan mucho. Hay que generarlos corriendo `train_model.py`.
 - El dataset `.csv` tampoco se sube por el mismo motivo. Se genera con `Dataset_10000_Bolivia_Sintetico.py`.
 - Los artefactos de K-Means se generan dentro de `artifacts/` y tampoco se versionan.
+
+### Calidad y preprocesamiento de datos
+
+`preprocesamiento_datos.py` separa la validación determinista de la transformación estadística. Medianas, modas, codificación y escalado se ajustan en entrenamiento. La winsorización está desactivada por defecto para preservar extremos plausibles. K-Means utiliza seis predictores numéricos sin depender de la etiqueta.
+
+El escenario A conserva el generador histórico; B genera acumulados de lluvia anidados (24 h ≤ 3 días ≤ 7 días). Ambos contienen 10.000 registros sintéticos y no constituyen observaciones pareadas. Para ejecutar A, usar su generador original y seleccionar `--scenario A` en los tres comandos de preprocesamiento y entrenamiento. No mezclar artefactos de escenarios distintos.
+
+La API usa un bundle con manifiesto, hashes, transformador serializado e identificadores de evaluación. `GET /info` y `GET /resultados` utilizan el mismo conjunto de artefactos; `POST /predecir` entrega bandas derivadas de probabilidades; `GET /segmentacion` describe perfiles, no clases de riesgo real.
+
+Consultar [migración de artefactos](docs/INTEGRANTE_2/MIGRACION_ARTEFACTOS.md) y [contrato de visualización](docs/INTEGRANTE_5/CONTRATO_VISUALIZACION.md).
 
 ## Entrega H4: Notebook de K-Means y perfiles geoclimáticos
 
@@ -130,3 +147,22 @@ El notebook utiliza K=4 para describir cuatro perfiles geoclimaticos.
 El coeficiente Silhouette puede favorecer K=2.
 Los datos son sinteticos y los clusters no representan alertas reales.
 
+
+
+## Evaluación, pruebas y alcance de la entrega
+
+El clasificador servido conserva Random Forest (100 árboles, Gini, profundidad 5, min_samples_split 10, class_weight balanced, semilla 42). SMOTE convencional después de One-Hot puede generar valores fraccionarios en variables dummy; es una limitación documentada. La evaluación de Árbol de Decisión y Regresión Logística es experimental, no sustituye automáticamente el modelo activo. No comparar métricas de particiones distintas como si fueran un experimento controlado.
+
+Arquitectura cliente-servidor: React/Vite consume FastAPI; los scripts de entrenamiento generan los artefactos que el backend valida al iniciar. El flujo sigue CRISP-DM (comprensión del negocio y datos, preparación, modelado, evaluación y despliegue académico).
+
+```bash
+python -m pip install -r requirements-test.txt
+python -m pip check
+python -m pytest -q
+cd frontend
+npm ci
+npm run lint
+npm run build
+```
+
+La CI de develop en `e37b8d3` aprobó Python y compilación frontend ([ejecución](https://github.com/NORAHCIV-DEV/teletubis/actions/runs/47164195336)). Los PR #4 y #7 y el aporte experimental del administrador siguen pendientes de integración al redactar esta revisión. No se declara una release final. Los notebooks históricos conservan sus protocolos; el modelo servido debe consultarse mediante sus manifiestos y métricas generadas, no mediante cifras copiadas de presentaciones.

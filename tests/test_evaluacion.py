@@ -73,7 +73,10 @@ def datos_kmeans(n=400, grupos=4, semilla=0):
     """Grupos bien separados en las 6 variables de K-Means; el grupo 0 tiene más deslizamientos."""
     X, etiqueta = make_blobs(n_samples=n, centers=grupos, n_features=len(vk.FEATURES),
                              cluster_std=0.6, random_state=semilla)
-    df = pd.DataFrame(X * 10 + 100, columns=vk.FEATURES)
+    # Escala física válida incluso con el preprocesamiento integrado.
+    normalized = (X - X.min(axis=0)) / (X.max(axis=0) - X.min(axis=0))
+    df = pd.DataFrame(normalized * [80, 180, 400, 80, 4000, 90]
+                      + [1, 10, 30, 5, 600, 5], columns=vk.FEATURES)
     rng = np.random.default_rng(semilla)
     df["deslizamiento_ocurrido"] = (rng.random(n) < np.where(etiqueta == 0, 0.9, 0.2)).astype(int)
     return df
@@ -107,3 +110,41 @@ def test_kmeans_estabilidad_y_perfiles():
     assert perf["nombre"].nunique() == 4
     rel = vk.relacion_objetivo(df, limpio, X, k=4)
     assert rel["p_valor"] < 0.05 and 0 <= rel["v_cramer"] <= 1
+
+
+def test_preprocessing_is_fit_only_on_training():
+    X, y = ev.preparar(dataset_sintetico())
+    X_train, y_train = X.iloc[:180], y.iloc[:180]
+    p = ev.crear_pipeline(ev.construir_modelos()["logistica"])
+    p.fit(X_train, y_train)
+    fitted = p.named_steps["preprocesamiento"]
+    medians = dict(fitted.numeric_medians_)
+    means = fitted.scaler_.mean_.copy()
+    altered = X.iloc[180:].copy()
+    altered["humedad_pct"] = 100
+    p.predict_proba(altered)
+    assert fitted.numeric_medians_ == medians
+    np.testing.assert_array_equal(fitted.scaler_.mean_, means)
+    assert list(X.columns) == ev.NUMERICAS + ev.CATEGORICAS
+
+
+def test_holm_all_pairs():
+    np.testing.assert_allclose(ev.holm([.01, .04, .03]), [.03, .06, .06])
+
+
+def test_saved_folds_do_not_overlap_holdout():
+    X, y = ev.preparar(dataset_sintetico())
+    res = ev.evaluar(X, y, n_splits=3, n_repeats=1)
+    ids = res["indices"]
+    assert set(ids["train"]).isdisjoint(ids["test"])
+    for fold in ids["folds"]:
+        assert set(fold["train"]).isdisjoint(fold["validation"])
+        assert set(fold["train"]) | set(fold["validation"]) == set(ids["train"])
+    assert len(res["comparacion"]) == 10
+
+
+def test_kmeans_ignores_target():
+    frame = datos_kmeans()
+    altered = frame.copy()
+    altered["deslizamiento_ocurrido"] = 1 - altered["deslizamiento_ocurrido"]
+    pd.testing.assert_frame_equal(vk._prepare(frame), vk._prepare(altered))
