@@ -530,3 +530,14 @@ input[type="range"] { padding: 0; background: transparent; border: none; accent-
   .band-rate > span { flex-wrap: wrap; }
   .band-rate > span small { margin-left: 0; }
 }
+
+/* Map, history and settings must fit beside the tablet sidebar. */
+.zone-map-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); gap: 2rem; }
+.history-header-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .75rem; width: 100%; }
+.history-header-actions, .config-tabs { flex-wrap: wrap; }
+.history-header-actions { display: flex; gap: .75rem; }
+.history-stats-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1rem; }
+@media (max-width: 950px) {
+  .zone-map-grid { grid-template-columns: minmax(0,1fr); gap: 1.5rem; }
+  .history-stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

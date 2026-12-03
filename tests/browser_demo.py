@@ -36,15 +36,37 @@ def main():
         page.get_by_text("Configuración", exact=True).first.click()
         expect(page.get_by_role("heading", name="Configuración")).to_be_visible()
         page.screenshot(path=str(output/"04-configuracion.png"),full_page=True)
-        page.set_viewport_size({"width": 390, "height": 844})
-        for menu, heading, screenshot in (
-            ("Dashboard", "Monitoreo de Deslizamientos", "05-dashboard-movil.png"),
-            ("Resultados", "Qué tan bien distingue eventos el modelo", "06-resultados-movil.png"),
-        ):
-            page.get_by_text(menu, exact=True).first.click()
-            expect(page.get_by_role("heading", name=heading)).to_be_visible()
-            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), menu
-            page.screenshot(path=str(output/screenshot), full_page=True)
+        views = (
+            ("Dashboard", "Monitoreo de Deslizamientos"),
+            ("Resultados", "Qué tan bien distingue eventos el modelo"),
+            ("IA / K-Means", "Segmentación K-Means"),
+            ("Mapa de Zonas", "Mapa de Zonas de Riesgo"),
+            ("Historial", "Historial de Evaluaciones"),
+            ("Configuración", "Configuración"),
+        )
+        for width, height in ((1920, 1080), (1440, 900), (1366, 768), (768, 1024), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            for menu, heading in views:
+                page.locator(".sidebar-nav").get_by_text(menu, exact=True).click()
+                expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible(timeout=30000)
+                if menu == "Mapa de Zonas":
+                    page.get_by_text("Cochabamba", exact=True).first.click()
+                    expect(page.get_by_role("button", name="Evaluar Cochabamba en el Dashboard")).to_be_visible()
+                if menu == "IA / K-Means":
+                    expect(page.locator(".segment-card")).to_have_count(4)
+                if menu == "Historial":
+                    expect(page.get_by_role("button", name="Exportar CSV")).to_be_visible()
+                assert page.evaluate(
+                    "Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) <= window.innerWidth"
+                ), f"{menu}: {width}x{height}"
+                if width == 390:
+                    filename = {
+                        "Dashboard": "05-dashboard-movil.png", "Resultados": "06-resultados-movil.png",
+                        "Mapa de Zonas": "07-mapa-movil.png", "Historial": "08-historial-movil.png",
+                        "Configuración": "09-configuracion-movil.png",
+                    }.get(menu)
+                    if filename:
+                        page.screenshot(path=str(output/filename), full_page=True)
         assert not errors, errors
         browser.close()
 

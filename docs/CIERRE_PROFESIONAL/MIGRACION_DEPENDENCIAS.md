@@ -25,3 +25,5 @@ No cargar archivos joblib de fuentes no confiables ni combinar artefactos de esc
 ## Evidencia histórica
 
 `requirements-test-linux-py311.lock` conserva, sin cambios, las versiones del experimento complementario de Random Forest A/B de PR #10. No se emplea para ejecutar el servicio ni el CI de backend actual. Los resultados de la migración del servicio no sustituyen las evidencias experimentales históricas.
+
+El workflow complementario de Random Forest usa `requirements-rf-ci-linux-py311.lock` (scikit-learn 1.5.2) para ejecutar el mismo protocolo con dependencias auditadas. El lock anterior sigue disponible para auditar resultados históricos. No regenerar los archivos históricos ni comparar byte a byte entre versiones distintas; cada artefacto nuevo incluye su entorno.

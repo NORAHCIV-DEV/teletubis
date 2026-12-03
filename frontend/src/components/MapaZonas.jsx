@@ -96,7 +96,7 @@ export default function MapaZonas({ onEvaluarDepartamento }) {
         </div>
       </header>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '2rem' }}>
+      <div className="zone-map-grid">
 
         {/* Panel izquierdo: lista + filtro */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
