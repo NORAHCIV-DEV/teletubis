@@ -40,6 +40,7 @@ Los cuatro perfiles tienen nombres basados en su rasgo dominante: **Saturación 
 cd caso8
 pip install -r requirements.txt
 python Dataset_10000_Bolivia_Sintetico.py
+python preprocesamiento_datos.py  # genera CSV limpio y reporte comparativo
 python train_model.py      # Random Forest con Gini y genera sus artefactos
 python train_kmeans.py     # genera la segmentación geoclimática
 uvicorn app:app --port 8000
@@ -82,6 +83,17 @@ caso8/
 - Los archivos `.joblib` (modelo entrenado) no se suben a git porque pesan mucho. Hay que generarlos corriendo `train_model.py`.
 - El dataset `.csv` tampoco se sube por el mismo motivo. Se genera con `Dataset_10000_Bolivia_Sintetico.py`.
 - Los artefactos de K-Means se generan dentro de `artifacts/` y tampoco se versionan.
+
+### Calidad y preprocesamiento de datos
+
+`preprocesamiento_datos.py` revisa faltantes, duplicados, rangos válidos y
+valores atípicos con el criterio IQR. Convierte a tipo numérico, corrige valores
+fuera de dominio mediante imputación por mediana, normaliza categorías, elimina
+filas duplicadas (y conserva un solo registro por ID) y limita los predictores
+al percentil 1–99 para reducir el efecto de extremos sin quitar observaciones.
+Las métricas comparativas se guardan en `reporte_calidad_datos.json`; el
+entrenamiento del clasificador genera el reporte en su directorio de artefactos.
+K-Means reutiliza el mismo preprocesamiento.
 
 ## Entrega H4: Notebook de K-Means y perfiles geoclimáticos
 
@@ -130,4 +142,5 @@ Requisitos: Python 3.11 y las dependencias del proyecto.
 El notebook utiliza K=4 para describir cuatro perfiles geoclimaticos.
 El coeficiente Silhouette puede favorecer K=2.
 Los datos son sinteticos y los clusters no representan alertas reales.
+
 
