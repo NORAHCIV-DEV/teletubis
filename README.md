@@ -189,7 +189,7 @@ npm run build
 
 - [Notebook CRISP-DM (protocolo histórico)](Alerta_Deslizamientos_CRISP_DM.ipynb) y [notebook de sensibilidad](notebooks/Analisis_Sensibilidad_GeoRisk_AI.ipynb).
 - Árbol de Decisión, Regresión Logística y Dummy se comparan en el [PR #7](https://github.com/NORAHCIV-DEV/teletubis/pull/7). Sus particiones y métricas no son las del bundle servido.
-- [Manual técnico y de demostración](docs/CIERRE_PROFESIONAL/MANUAL.md), [Model Card](docs/CIERRE_PROFESIONAL/MODEL_CARD.md), [Datasheet](docs/CIERRE_PROFESIONAL/DATASHEET.md) y [evidencias de validación](docs/CIERRE_PROFESIONAL/EVIDENCIAS.md).
+- [Manual técnico y de demostración](docs/CIERRE_PROFESIONAL/MANUAL.md), [Model Card](docs/CIERRE_PROFESIONAL/MODEL_CARD.md), [Datasheet](docs/CIERRE_PROFESIONAL/DATASHEET.md) y [evidencias de validación](docs/CIERRE_PROFESIONAL/EVIDENCIAS.md). Tras actualizar las dependencias, [regenera los artefactos locales](docs/CIERRE_PROFESIONAL/MIGRACION_DEPENDENCIAS.md) antes de iniciar el backend.
 - Cambios administrativos del [PR #8](https://github.com/NORAHCIV-DEV/teletubis/pull/8) integrados en develop. Ver estado actual y checks de [PR #9](https://github.com/NORAHCIV-DEV/teletubis/pull/9) y [PR #10](https://github.com/NORAHCIV-DEV/teletubis/pull/10) en GitHub.
 
 En una regeneración del escenario B con Python 3.11, el bundle servido obtuvo accuracy de 0,6015 y F1 macro de 0,5935; la matriz fue TN=742, FP=419, FN=378, TP=461 (2.000 registros). K-Means (K=4) obtuvo Silhouette de 0,1817. Se trata de métricas de datos sintéticos, no evidencia de detección real. Para el artefacto que esté ejecutándose, consultar sus manifiestos y las rutas `/info` y `/resultados`.
