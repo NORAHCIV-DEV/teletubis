@@ -198,7 +198,12 @@ def create_app(artifact_dir: Path | str | None = None, dataset_dir: Path | str |
     async def lifespan(application: FastAPI):
         application.state.bundle = _load_bundle(root)
         try:
-            application.state.segmenter = Segmenter(root / "artifacts")
+            segmenter = Segmenter(root / "artifacts")
+            manifest = application.state.bundle["manifest"]
+            if (segmenter.metadata.get("scenario") != manifest.get("scenario")
+                    or segmenter.metadata.get("dataset_logical_sha256") != manifest.get("dataset_logical_sha256")):
+                raise ArtifactCompatibilityError("K-Means y Random Forest no corresponden al mismo escenario y dataset.")
+            application.state.segmenter = segmenter
         except Exception:
             application.state.segmenter = None
         yield

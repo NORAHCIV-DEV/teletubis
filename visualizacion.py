@@ -128,7 +128,10 @@ def _metrics(y_true: np.ndarray, y_pred: np.ndarray, probabilities: np.ndarray) 
 
 
 def _risk_bands(y_true: np.ndarray, probabilities: np.ndarray) -> list[dict[str, Any]]:
-    percent = np.round(np.asarray(probabilities, dtype=float) * 100, 2)
+    values = np.asarray(probabilities, dtype=float)
+    if not np.isfinite(values).all() or ((values < 0) | (values > 1)).any():
+        raise ResultsUnavailable("Probabilidades fuera del dominio [0, 1].")
+    percent = np.asarray([round(float(p) * 100, 2) for p in values])
     bands = []
     for lower, upper, name in RISK_BANDS:
         selected = (percent >= lower) & (percent < upper)
