@@ -1,0 +1,33 @@
+name: Auditoria complementaria Random Forest
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - experiments/rf_frozen_ab.py
+      - .github/workflows/rf-frozen-ab.yml
+permissions:
+  contents: read
+jobs:
+  rf-frozen-ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          python -m pip install --only-binary=:all: -r requirements-test.txt
+          python -m pip check
+          python Dataset_10000_Bolivia_Sintetico.py
+          python Dataset_10000_Bolivia_Sintetico_B.py
+          python -m experiments.rf_frozen_ab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rf-frozen-ab
+          path: evidence_professional
+          if-no-files-found: error
