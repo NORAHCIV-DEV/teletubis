@@ -4,6 +4,8 @@
 
 Los dos escenarios se evaluaron por separado con semilla 42, holdout estratificado 80/20, los mismos nueve predictores y los mismos pipelines e hiperparámetros. La validación cruzada usa cinco folds estratificados solo dentro de train; los transformadores se ajustan en cada fold. Las filas y etiquetas de A y B fueron generadas de forma independiente, por lo que la evaluación A/B no está pareada.
 
+Este protocolo corresponde al experimento académico del notebook para Árbol y Regresión Logística. El Random Forest servido usa su propia partición generada por `train_model.py` con `StratifiedGroupKFold(n_splits=5)` y grupos de registros equivalentes, para evitar que observaciones agrupadas queden a ambos lados. Las métricas de ambos protocolos no son directamente comparables porque usan particiones distintas. El holdout del notebook se usa para informar el resultado fijado del experimento; no se ajustan hiperparámetros ni se seleccionan modelos con ese holdout.
+
 ## Evaluación en test
 
 | Modelo | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
