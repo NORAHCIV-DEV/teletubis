@@ -1,6 +1,6 @@
 # Informe Integrante 4 – Evaluación comparativa de algoritmos y validación de K-Means
 
-**Proyecto:** GeoRisk AI (alerta de deslizamientos en Bolivia) · **Versión:** 2.1 (corrección tras la auditoría del administrador y la revisión de JADDE2005) · **Fecha:** 3 dic 2026
+**Proyecto:** GeoRisk AI (alerta de deslizamientos en Bolivia) · **Versión:** 2.2 (corrección tras la auditoría del administrador y la revisión de JADDE2005) · **Fecha:** 3 dic 2026
 
 | Campo | Detalle |
 |---|---|
@@ -30,6 +30,7 @@
 | Justificación de K = 4 | Se compara calidad, estabilidad, tamaño, interpretabilidad y utilidad académica (sección 7.3) |
 | Resultados históricos y actuales separados | La versión 1 queda sin cambios en `resultados_evaluacion/historico_v1/` |
 | Avisos de SonarCloud | Corregidos antes (sin rutas por línea de comandos, semilla en la referencia, `.to_numpy()`) |
+| Refinamientos del administrador (commits `f187f69` y `069600e`) | Razón validación/entrenamiento promediada sobre los pliegues reales, Holm que conserva pares no calculables, verificación del hash de B en la carga, submuestras de K-Means con los mismos índices para todos los K, salidas nuevas siempre en `actual/<A|B>/`, lock de dependencias con hashes y 3 pruebas adicionales. Las carpetas `escenario_A/`, `escenario_B/` e `historico_v1/` quedan como evidencia versionada y no se sobrescriben |
 | Integración con la corrección del administrador (commit `5ce0e52`) | El administrador integró `develop` en la rama y agregó el flujo `evaluacion-ab.yml` y `notebooks/Evaluacion_Comparativa_AB.ipynb`. Los scripts aceptan `--scenario A|B`, escriben en `resultados_evaluacion/actual/<A|B>/` con `protocolo.json`, y la referencia constante no se remuestrea con SMOTE. Se comprobó que el flujo completo, incluido su notebook, se ejecuta sin errores y da resultados idénticos a `escenario_A/` y `escenario_B/` |
 
 ## 2. Archivos del aporte
@@ -39,7 +40,7 @@
 | `evaluacion_algoritmos.py` | Comparación de clasificadores en A y B: datos verificados, pipeline por pliegue, métricas, estadística, sensibilidad sin SMOTE |
 | `validacion_kmeans.py` | Validación de K-Means en A y B: métricas por K, estabilidad, perfiles |
 | `Evaluacion_Comparativa_Algoritmos.ipynb` | Notebook explicado y ejecutado completo (28 celdas, 0 errores) |
-| `resultados_evaluacion/` | `escenario_A/`, `escenario_B/`, `resumen_escenarios_A_B.csv`, `historico_v1/` y `LEEME.md` |
+| `resultados_evaluacion/` | Evidencia versionada: `escenario_A/`, `escenario_B/` (corte `1f89997`), `resumen_escenarios_A_B.csv`, `historico_v1/` y `LEEME.md`. Las ejecuciones nuevas escriben en `actual/A/` y `actual/B/` |
 | `tests/test_evaluacion.py` | 9 pruebas automáticas |
 | `docs/INTEGRANTE_4/INFORME_INTEGRANTE_4_EVALUACION.md` | Este informe |
 
@@ -177,6 +178,18 @@ Sin SMOTE, el mejor por F1-macro pasa a ser el **Random Forest con la configurac
 | 5 | 0,174 | 0,166 | 1,588 | 1,516 | **1.605** | 1.931 | **0,974 ± 0,008** | 0,746 ± 0,110 |
 | 6 | 0,158 | 0,167 | 1,498 | **1,449** | 1.564 | 1.844 | 0,758 ± 0,181 | 0,824 ± 0,153 |
 
+Las columnas de ARI en submuestras son la evidencia versionada (corte `1f89997`, submuestras independientes por K). Con el código actual, que usa las **mismas 20 submuestras para todos los K**, la estabilidad cambia levemente. Las métricas por K, las semillas y los perfiles no cambian:
+
+| K | ARI actual A | ARI actual B |
+|---|---|---|
+| 2 | 0,349 ± 0,485 | 0,973 ± 0,015 |
+| 3 | 0,944 ± 0,091 | 0,950 ± 0,157 |
+| **4** | 0,866 ± 0,160 | **0,978 ± 0,008** |
+| 5 | **0,977 ± 0,004** | 0,773 ± 0,134 |
+| 6 | 0,777 ± 0,170 | 0,773 ± 0,183 |
+
+Las conclusiones se mantienen: en A el más estable es K = 5, y en B lo es K = 4. Ambas versiones son reproducibles con su código respectivo.
+
 Davies-Bouldin en A sigue mejorando hasta K = 7 (1,417). Con K = 4, el ARI frente a las semillas es ≥ 0,984 en A y ≥ 0,989 en B. El grupo más pequeño tiene el 12,2 % de los registros en A y el 9,6 % en B.
 
 ### 7.2 Perfiles con K = 4 (descriptivo)
@@ -216,8 +229,9 @@ Es una asociación débil dentro de datos sintéticos, y no implica causalidad n
 
 | Verificación | Resultado |
 |---|---|
-| `python -m pytest -q` (estado actual de la rama, con `develop` integrado) | 56 pruebas pasan (9 de este aporte y 47 del proyecto) |
-| Flujo `evaluacion-ab.yml` del administrador (`--scenario A/B` y su notebook con nbconvert) | Se ejecuta completo, sin errores; resultados idénticos a `escenario_A/` y `escenario_B/` |
+| `python -m pytest -q` (estado actual de la rama, commit `2fe6b82`) | 57 pruebas pasan (10 de este aporte y 47 del proyecto) |
+| Flujo `evaluacion-ab.yml` del administrador (scripts y su notebook con nbconvert) | Se ejecuta completo, sin errores. Las tablas de clasificadores, métricas por K, semillas y perfiles son idénticas a `escenario_A/` y `escenario_B/`; solo cambia la estabilidad por submuestras (sección 7.1) |
+| `Evaluacion_Comparativa_Algoritmos.ipynb` con el código actual | Se ejecuta sin errores. Sus salidas guardadas son del corte `1f89997` |
 | `python -m pip check` | Sin dependencias rotas |
 | `git diff --check` | Sin errores |
 | `python evaluacion_algoritmos.py --verificar` | A y B reproducibles (dos ejecuciones idénticas) |
@@ -267,8 +281,12 @@ Commits de la rama `feat/comparacion-algoritmos`, todos desde la cuenta personal
 | `5ce0e52` fix(evaluacion): integrar develop y corregir protocolo A/B (administrador) | Merge de `develop`, flujo `evaluacion-ab.yml` y notebook A/B (aporte del administrador) |
 | `e96a590` fix(evaluacion): ajustar preprocesamiento dentro de cada fold y evaluar escenarios a y b | Scripts, notebook y resultados v2 |
 | `fd7d9b4` test(evaluacion): ampliar pruebas de fuga, estadistica y escenario b | Pruebas v2 |
-| fix(evaluacion): compatibilizar con el flujo a/b y comparar los 10 pares | `--scenario`, `actual/<A|B>`, `protocolo.json`, sin SMOTE en la referencia, tabla de 10 pares, notebook |
-| docs(evaluacion): actualizar informe del integrante 4 | Este informe |
+| `f187f69` fix(evaluacion): corregir evidencia reproducible A/B y dependencias (administrador) | Lock de dependencias, ajustes del flujo y del notebook A/B |
+| `1f89997` fix(evaluacion): compatibilizar con el flujo a/b y comparar los 10 pares | `--scenario`, `actual/<A|B>`, `protocolo.json`, sin SMOTE en la referencia, tabla de 10 pares, notebook |
+| `31e7b60`, `8623c49` feat(evaluacion): agregar comparacion de los 10 pares | Tablas de 10 pares en `escenario_A/` y `escenario_B/` |
+| `069600e` fix(evaluacion): reconciliar el workflow con los protocolos A/B (administrador) | Refinamientos de la sección 1 |
+| `dbdef35` y `2fe6b82` | Informe movido a `docs/INTEGRANTE_4/` y retirado el anterior |
+| docs(evaluacion): actualizar informe del integrante 4 (v2.2) | Este informe |
 
 **Comentario para el PR #7:**
 
@@ -287,4 +305,4 @@ Commits de la rama `feat/comparacion-algoritmos`, todos desde la cuenta personal
 >
 > **Resultados:** con el protocolo común, la regresión logística tiene el mejor F1-macro medio (A 0,570; B 0,582), pero con los 10 pares y Holm ninguna diferencia entre modelos reales es significativa (la más cercana: logística − árbol en B, p ajustado 0,064). Sin SMOTE, el Random Forest pasa a ser el mejor. K = 4 es el más estable y el mejor por Calinski-Harabasz en B.
 >
-> **Evidencia:** `pytest` → 56 pruebas pasan; flujo A/B ejecutado sin errores; notebook ejecutado completo; `--verificar` reproducible en A y B.
+> **Evidencia:** `pytest` → 57 pruebas pasan; flujo A/B ejecutado sin errores; notebook ejecutado completo; `--verificar` reproducible en A y B. Los refinamientos del administrador (`f187f69`, `069600e`) solo cambian levemente la estabilidad de K-Means por submuestras, sin alterar las conclusiones.
