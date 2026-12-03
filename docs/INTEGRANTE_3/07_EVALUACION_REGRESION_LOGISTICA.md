@@ -13,6 +13,9 @@ Se ajustó `LogisticRegression(max_iter=2000, random_state=42)` dentro de un pip
 | Recall | 0,3265 | 0,3052 | 0,0123 |
 | F1-Score | 0,4175 | 0,3920 | 0,0134 |
 | ROC-AUC | 0,6091 | 0,6024 | 0,0076 |
+| Balanced Accuracy | 0,5707 | 0,5544 | 0,0091 |
+| F1 macro | 0,5570 | 0,5385 | 0,0097 |
+| Average Precision | 0,5398 | 0,5393 | 0,0120 |
 
 ## Matriz de confusión de test
 
@@ -22,6 +25,8 @@ Se ajustó `LogisticRegression(max_iter=2000, random_state=42)` dentro de un pip
 | Real 1 | 590 | 286 |
 
 El modelo no detectó 590 de los 876 positivos del test (67,4 % de falsos negativos sobre los positivos). Tuvo menos falsos positivos que el Árbol (208 frente a 404) y también menos verdaderos positivos (286 frente a 376).
+
+La validación cruzada corresponde a Regresión Logística y usa folds estratificados sobre train. Accuracy: media 0,5851, desviación estándar 0,0092; Precision positiva: 0,5481, 0,0199; Recall positivo: 0,3052, 0,0123; F1 binario: 0,3920, 0,0134.
 
 ## Coeficientes
 

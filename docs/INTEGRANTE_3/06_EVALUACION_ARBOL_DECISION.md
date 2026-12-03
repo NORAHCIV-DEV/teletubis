@@ -13,6 +13,9 @@ El modelo es `DecisionTreeClassifier(random_state=42, min_samples_leaf=10)`, den
 | Recall | 0,4292 | 0,4310 | 0,0180 |
 | F1-Score | 0,4541 | 0,4461 | 0,0165 |
 | ROC-AUC | 0,5400 | 0,5304 | 0,0092 |
+| Balanced Accuracy | 0,5349 | 0,5199 | 0,0159 |
+| F1 macro | 0,5342 | 0,5195 | 0,0158 |
+| Average Precision | 0,4738 | 0,4687 | 0,0128 |
 
 ## Matriz de confusión de test
 
@@ -20,6 +23,8 @@ El modelo es `DecisionTreeClassifier(random_state=42, min_samples_leaf=10)`, den
 |---|---:|---:|
 | Real 0 | 720 | 404 |
 | Real 1 | 500 | 376 |
+
+La validación cruzada corresponde al Árbol de Decisión y usa folds estratificados sobre train. Accuracy: media 0,5309, desviación estándar 0,0165; Precision positiva: 0,4625, 0,0193; Recall positivo: 0,4310, 0,0180; F1 binario: 0,4461, 0,0165.
 
 El modelo no detectó 500 de los 876 positivos del test (57,1 % de falsos negativos sobre los positivos).
 

@@ -1,15 +1,15 @@
 # Análisis de sensibilidad de variables
 
-## Método
+## Método corregido
 
-Sobre cada fila del conjunto test se aumentó una sola variable en una desviación estándar calculada en train, sin cambiar las demás. Se comparó la probabilidad positiva antes y después y la proporción clasificada como positiva al umbral 0,5. Es un análisis de sensibilidad del modelo, no una intervención causal. La alteración simultánea puede crear combinaciones que no sean físicamente coherentes.
+Se propuso aumentar una variable por fila en una desviación estándar calculada exclusivamente con train. Antes de predecir, los valores se restringieron al dominio físico: lluvia 24 h no supera la acumulada de 3 días, lluvia 3 días no supera la de 7 días, pendiente no supera 90° y humedad no supera 100 %. La lluvia de 7 días no tiene un máximo físico fijado por el simulador. Se contaron por separado los valores propuestos fuera de dominio (recortados) y las filas que conservaron un cambio efectivo. Los resultados describen sensibilidad local del modelo; no son correlaciones, importancia predictiva ni efectos causales.
 
 ## Cambio medio en probabilidad positiva
 
 | Variable aumentada en +1 desviación estándar | Incremento (unidad) | Árbol | Regresión Logística |
 |---|---:|---:|---:|
-| Precipitación 24 h | 14,7626 mm | -0,0071 | -0,0051 |
-| Precipitación 3 días | 44,2340 mm | -0,0075 | -0,0024 |
+| Precipitación 24 h | 14,7626 mm | -0,0062 | -0,0018 |
+| Precipitación 3 días | 44,2340 mm | -0,0109 | -0,0010 |
 | Precipitación 7 días | 215,2328 mm | +0,0781 | +0,0581 |
 | Pendiente | 14,8457° | +0,0481 | +0,0665 |
 | Humedad del suelo | 19,3958 puntos porcentuales | +0,0318 | +0,0391 |
@@ -23,8 +23,20 @@ Para el Árbol, el cambio absoluto medio de probabilidad fue 0,0961 para lluvia 
 | Árbol de Decisión | 43,70 % | 54,15 % | 52,45 % | 48,85 % |
 | Regresión Logística | 24,70 % | 46,00 % | 49,75 % | 37,25 % |
 
-Las variables con señal más consistente dentro de este experimento son precipitación 7d, pendiente y humedad. Los cambios reflejan el comportamiento de los modelos entrenados con este generador, no el impacto esperado en una ladera real.
+| Variable | Valores fuera de dominio recortados por modelo | Filas con perturbación efectiva por modelo |
+|---|---:|---:|
+| Precipitación 24 h | 939 | 2.000 |
+| Precipitación 3 días | 880 | 2.000 |
+| Precipitación 7 días | 0 | 2.000 |
+| Pendiente | 3 | 2.000 |
+| Humedad | 321 | 1.948 |
+
+Los conteos por modelo son idénticos. Las perturbaciones recortadas se mantienen dentro del dominio; no se interpretan como el incremento completo de una desviación estándar. Las variables con mayores cambios observados siguen siendo precipitación 7d, pendiente y humedad, pero los valores son específicos a estos modelos y datos sintéticos.
 
 ## Importancia y coeficientes
 
-El Árbol asignó sus mayores importancias a pendiente (0,1846) y precipitación 7d (0,1836), seguidas de elevación (0,1490) y humedad (0,1477). Regresión Logística presentó los mayores coeficientes numéricos estandarizados para pendiente (0,2779), precipitación 7d (0,2432) y humedad (0,1640). La convergencia de las tres variables con los patrones de etiqueta sintética debe interpretarse teniendo en cuenta que intervinieron en la construcción del objetivo.
+El Árbol asignó sus mayores importancias a pendiente (0,1846) y precipitación 7d (0,1836), seguidas de elevación (0,1490) y humedad (0,1477). Regresión Logística presentó los mayores coeficientes numéricos estandarizados para pendiente (0,2779), precipitación 7d (0,2432) y humedad (0,1640). Estas medidas responden preguntas distintas y ninguna demuestra causalidad.
+
+## Reproducibilidad y límites
+
+La ejecución comprobada de este análisis se realizó con Python 3.14.7, pandas 3.0.6, NumPy 2.3.5, scikit-learn 1.9.1 y seaborn 0.13.2 en el entorno disponible. Ese entorno no coincide con Python 3.11 de CI ni con las versiones fijadas del proyecto, por lo que estos resultados no sustituyen una ejecución oficial reproducida con `requirements.txt`.
