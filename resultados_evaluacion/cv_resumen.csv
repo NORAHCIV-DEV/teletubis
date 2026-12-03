@@ -1,6 +1,0 @@
-modelo,accuracy_media,precision_media,recall_media,f1_media,f1_macro_media,roc_auc_media,accuracy_desv,precision_desv,recall_desv,f1_desv,f1_macro_desv,roc_auc_desv
-Referencia (siempre 'No ocurre'),0.5618,0.0,0.0,0.0,0.3597,0.5,0.0003,0.0,0.0,0.0,0.0001,0.0
-Regresión logística,0.574,0.513,0.5512,0.5313,0.5704,0.604,0.0139,0.0145,0.0253,0.0185,0.0144,0.0149
-Árbol de decisión,0.5489,0.4908,0.6091,0.5386,0.5436,0.5757,0.0205,0.0165,0.1054,0.0349,0.0217,0.0132
-Random Forest anterior (prof. 10),0.5591,0.4974,0.553,0.5234,0.5564,0.5862,0.011,0.0111,0.0277,0.015,0.0107,0.0125
-"Random Forest actual (Gini, prof. 5)",0.5619,0.5003,0.579,0.5361,0.56,0.5962,0.0115,0.0108,0.0408,0.0196,0.0112,0.0153
