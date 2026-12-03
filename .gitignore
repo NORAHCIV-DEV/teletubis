@@ -35,6 +35,8 @@ tmp_manifest*.json
 .mypy_cache/
 .ruff_cache/
 
+# Evidencia A/B reproducible (no altera las salidas historicas)
+/resultados_evaluacion/actual/
 # Jupyter
 .ipynb_checkpoints/
 

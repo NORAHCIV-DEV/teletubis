@@ -46,6 +46,12 @@ def test_preprocesamiento_se_ajusta_solo_con_entrenamiento():
     X_tr, X_te, y_tr = X.iloc[:200], X.iloc[200:].copy(), y.iloc[:200]
     pipe = ev.crear_pipeline(ev.construir_modelos()["logistica"]).fit(X_tr, y_tr)
     aprendido = pipe.named_steps["preprocesamiento"]
+    # Cochabamba pertenece al contrato, pero no está en la muestra de entrenamiento.
+    # La categoría no necesita observarse en el holdout para definir la columna.
+    columna = list(aprendido.get_feature_names_out()).index("departamento_Cochabamba")
+    assert aprendido.scaler_.mean_[columna] == 0
+    X_te.loc[:, "departamento"] = "Cochabamba"
+    assert (aprendido.transform(X_te)[:, columna] == 1).all()
     solo_train = GeoRiskPreprocessor().fit(X_tr)
     # Los parámetros aprendidos coinciden con un ajuste SOLO sobre entrenamiento...
     assert aprendido.numeric_medians_ == solo_train.numeric_medians_
@@ -75,7 +81,11 @@ def test_evaluar_usa_los_mismos_pliegues_y_metricas_validas():
     medias = res["cv_folds"].groupby("modelo")["f1_macro"].mean()
     assert res["mejor"] == medias.idxmax()
     assert {"p_holm", "ic95_inf", "ic95_sup"} <= set(res["comparacion"].columns)
-    assert res["particion"]["n_validacion_por_pliegue"] < res["particion"]["n_entrenamiento_por_pliegue"]
+    assert all(v < t for t, v in zip(res["particion"]["n_entrenamiento_por_pliegue"],
+                                     res["particion"]["n_validacion_por_pliegue"]))
+    pares = res["comparacion"][["modelo_a", "modelo_b"]]
+    assert len(set(map(frozenset, pares.itertuples(index=False, name=None)))) == 10
+    assert "smote" not in ev.crear_pipeline(ev.construir_modelos()["referencia"]).named_steps
 
 
 def test_evaluacion_es_reproducible():
@@ -90,6 +100,9 @@ def test_prueba_t_corregida_formula_e_intervalo():
     assert r["t"] == pytest.approx(dif.mean() / ee)
     assert r["gl"] == 4 and 0 <= r["p"] <= 1
     assert r["ic_inf"] < dif.mean() < r["ic_sup"]
+    n_train, n_val = np.array([798, 802, 800, 799, 801]), np.array([202, 198, 200, 201, 199])
+    r_variable = ev.prueba_t_corregida(dif, n_train=n_train, n_test=n_val)
+    assert r_variable["ee"] == pytest.approx(np.sqrt((1 / 5 + np.mean(n_val / n_train)) * dif.var(ddof=1)))
     assert np.isnan(ev.prueba_t_corregida(np.zeros(3), 800, 200)["p"])
 
 
@@ -97,6 +110,7 @@ def test_holm_y_texto_de_p():
     ajustado = ev.holm([0.01, 0.04, 0.03, 0.005])
     np.testing.assert_allclose(ajustado, [0.03, 0.06, 0.06, 0.02])
     assert (ajustado >= np.array([0.01, 0.04, 0.03, 0.005])).all()
+    np.testing.assert_allclose(ev.holm([0.01, float("nan"), 0.03]), [0.03, float("nan"), 0.06])
     assert ev.texto_p(1e-20) == "< 0,001"
     assert ev.texto_p(0.0123) == "0,012"
 

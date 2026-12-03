@@ -26,7 +26,7 @@ Importante:
   - La ocurrencia de deslizamiento NO participa en el ajuste; solo se usa después para describir.
 
 Uso (desde la carpeta del proyecto):
-    python validacion_kmeans.py      # genera resultados_evaluacion/escenario_A|B/kmeans_*
+    python validacion_kmeans.py      # genera resultados_evaluacion/actual/A|B/kmeans_*
 """
 import argparse
 import runpy
@@ -50,7 +50,7 @@ from kmeans_service import FEATURES, _names, _prepare
 from preprocesamiento_datos import verify_scenario_dataset
 
 SEMILLA = 42
-SALIDA = "resultados_evaluacion"
+SALIDA = Path("resultados_evaluacion") / "actual"
 ESCENARIOS = {"A": ("Dataset_10000_Bolivia_Sintetico.csv", "Dataset_10000_Bolivia_Sintetico.py"),
               "B": ("Dataset_10000_Bolivia_Sintetico_B.csv", "Dataset_10000_Bolivia_Sintetico_B.py")}
 K_SISTEMA = 4                      # el K que usa train_kmeans.py
@@ -111,12 +111,13 @@ def estabilidad_submuestras(datos, ks=range(2, 7), repeticiones=20, fraccion=0.8
     `datos`: variables preparadas SIN escalar. Se compara con el modelo de todos los datos (ARI)."""
     datos = np.asarray(datos, dtype=float)
     rng = np.random.default_rng(SEMILLA)
+    indices = [rng.choice(len(datos), size=int(fraccion * len(datos)), replace=False)
+               for _ in range(repeticiones)]
     filas = []
     for k in ks:
         completo = make_pipeline(StandardScaler(), KMeans(n_clusters=k, random_state=SEMILLA,
                                                           n_init=10)).fit(datos).predict(datos)
-        for r in range(repeticiones):
-            idx = rng.choice(len(datos), size=int(fraccion * len(datos)), replace=False)
+        for r, idx in enumerate(indices):
             parcial = make_pipeline(StandardScaler(), KMeans(n_clusters=k, random_state=SEMILLA,
                                                              n_init=10)).fit(datos[idx]).predict(datos)
             filas.append({"k": k, "repeticion": r,
@@ -166,7 +167,7 @@ def evaluar(escenario="A"):
 
 
 def carpeta(res):
-    return Path(SALIDA) / f"escenario_{res['escenario']}"
+    return SALIDA / res["escenario"]
 
 
 def guardar(res):

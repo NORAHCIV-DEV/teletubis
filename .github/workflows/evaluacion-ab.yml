@@ -7,6 +7,8 @@ on:
       - validacion_kmeans.py
       - notebooks/Evaluacion_Comparativa_AB.ipynb
       - .github/workflows/evaluacion-ab.yml
+      - "requirements*.txt"
+      - "requirements*.lock"
 permissions:
   contents: read
 jobs:
@@ -23,16 +25,15 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+          cache-dependency-path: requirements-evaluacion-linux-py311.lock
       - run: |
-          python -m pip install --only-binary=:all: -r requirements-test.txt nbconvert==7.16.6 ipykernel==6.29.5
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-evaluacion-linux-py311.lock
           python -m pip check
       - run: |
           python Dataset_10000_Bolivia_Sintetico.py
           python Dataset_10000_Bolivia_Sintetico_B.py
-          python evaluacion_algoritmos.py --scenario A
-          python evaluacion_algoritmos.py --scenario B
-          python validacion_kmeans.py --scenario A
-          python validacion_kmeans.py --scenario B
+          python evaluacion_algoritmos.py
+          python validacion_kmeans.py
           python -m nbconvert --to notebook --execute notebooks/Evaluacion_Comparativa_AB.ipynb --output-dir=resultados_evaluacion/actual --ExecutePreprocessor.timeout=600
       - uses: actions/upload-artifact@v4
         with:

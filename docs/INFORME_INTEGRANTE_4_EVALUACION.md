@@ -1,23 +1,26 @@
-# Actualización administrativa del protocolo — pendiente de ejecución y revisión
+# Actualización administrativa del protocolo — pendiente de revisión externa
 
-Los resultados y cifras del informe original que sigue corresponden **al escenario A histórico** del commit `762c707000550cb10707a8caa64f2179ce6e87d1`, no al servicio integrado. Se conservan como evidencia histórica. No se han regenerado ni aprobado cifras actuales en esta revisión.
+Los resultados y cifras del informe original que sigue corresponden **al escenario A histórico** del commit `762c707000550cb10707a8caa64f2179ce6e87d1`, no al servicio integrado. Se conservan como evidencia histórica. No usar sus cifras como resultados del protocolo actualizado.
 
 La corrección del administrador mantiene los estimadores originales y la validación 5×3. Se ajusta GeoRiskPreprocessor dentro de cada fold; SMOTE se aplica solo al entrenamiento de los clasificadores no triviales. La referencia constante no se remuestrea. Es una comparación académica común, distinta de la partición StratifiedGroupKFold y de los artefactos del servicio. SMOTE puede generar dummies fraccionarias.
 
 La prueba t corregida usa el promedio de las razones validación/entrenamiento de los folds reales y 14 grados de libertad en 5×3. Se contrastan los diez pares planificados y se aplica Holm por escenario. Intervalos de confianza de diferencias son aproximados, no ajustados; ausencia de significación no implica equivalencia. El mejor promedio de CV es descriptivo. A/B no son pareados.
 
-K-Means usa el preprocesamiento integrado sin winsorización, etiquetas solo para interpretación; K=4 se mantiene por decisión académica e interpretabilidad, no por superioridad matemática. Se comparan K=2..8; estabilidad de diez semillas en K=4 y veinte submuestras comunes por K, condicionada al preprocesamiento fijo ajustado en todo el conjunto. No es una evaluación fuera de muestra. Silhouette se estima sobre 4.000 puntos con semilla fija. Los resultados actuales se generan en resultados_evaluacion/actual/A y B; los CSV/PNG originales de la raíz se conservan en el historial del commit 762c707, conforme a la reorganización publicada por Clareth en 32b260f.
+K-Means usa el preprocesamiento integrado sin winsorización, etiquetas solo para interpretación; K=4 se mantiene por decisión académica e interpretabilidad, no por superioridad matemática. Se comparan K=2..8; estabilidad de diez semillas en K=4 y veinte submuestras comunes por K, con escalado reajustado por submuestra después de preparar el conjunto completo; para la comparación por semillas se mantiene la transformación fija. No es una evaluación fuera de muestra. Silhouette se estima sobre 4.000 puntos con semilla fija. Los resultados actuales se generan en `resultados_evaluacion/actual/A/` y `resultados_evaluacion/actual/B/`; los CSV/PNG originales de la raíz se conservan en el historial del commit 762c707, conforme a la reorganización publicada por Clareth en 32b260f.
 
-Comandos desde raíz con Python 3.11 y requirements-test.txt:
+Comandos desde la raíz con Python 3.11 en Linux x86-64:
 
 ```bash
+python -m pip install --require-hashes --only-binary=:all: -r requirements-evaluacion-linux-py311.lock
+python -m pip check
 python Dataset_10000_Bolivia_Sintetico.py
 python Dataset_10000_Bolivia_Sintetico_B.py
-python evaluacion_algoritmos.py --scenario A
-python evaluacion_algoritmos.py --scenario B
-python validacion_kmeans.py --scenario A
-python validacion_kmeans.py --scenario B
+python evaluacion_algoritmos.py
+python validacion_kmeans.py
+python -m nbconvert --to notebook --execute notebooks/Evaluacion_Comparativa_AB.ipynb --output-dir=resultados_evaluacion/actual --ExecutePreprocessor.timeout=600
 ```
+
+El archivo `requirements-evaluacion.txt` declara las dependencias directas de la evidencia. El lock de evaluación añade las dependencias del notebook al lock de pruebas para Linux x86-64 y Python 3.11; ambos fijan versiones transitivas y hashes de las distribuciones.
 
 El notebook original conserva sus salidas como evidencia histórica; el nuevo notebook de resultados actuales consume las salidas reproducibles de los scripts. La ejecución completa y las métricas nuevas deben verificarse antes de aprobar este PR.
 

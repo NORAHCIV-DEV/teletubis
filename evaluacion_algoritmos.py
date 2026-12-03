@@ -26,7 +26,7 @@ Importante:
     prueban causalidad.
 
 Uso (desde la carpeta del proyecto):
-    python evaluacion_algoritmos.py               # escenarios A y B -> resultados_evaluacion/
+    python evaluacion_algoritmos.py               # escenarios A y B -> resultados_evaluacion/actual/
     python evaluacion_algoritmos.py --verificar   # además comprueba la reproducibilidad
 """
 import argparse
@@ -36,6 +36,7 @@ import platform
 import runpy
 import sys
 from importlib.metadata import version
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -57,7 +58,7 @@ from preprocesamiento_datos import (FEATURES, TARGET, GeoRiskPreprocessor, _rain
                                     verify_scenario_dataset)
 
 SEMILLA = 42
-SALIDA = "resultados_evaluacion"
+SALIDA = Path("resultados_evaluacion") / "actual"
 PROHIBIDAS = ["id_registro", "score_riesgo_bruto", "indice_riesgo_deslizamiento", TARGET]
 
 ESCENARIOS = {
@@ -68,7 +69,8 @@ ESCENARIOS = {
     "B": {"archivo": "Dataset_10000_Bolivia_Sintetico_B.csv",
           "generador": "Dataset_10000_Bolivia_Sintetico_B.py",
           "version": "scenario-b-coherent-rain-v1",
-          "esperado": {"registros": 10000, "negativos": 5772, "positivos": 4228, "incoherentes": 0}},
+          "esperado": {"registros": 10000, "negativos": 5772, "positivos": 4228, "incoherentes": 0,
+                       "sha256_logico": "b85a0233be42d9c3ffd5b67a531f6152b5c003973863685e5a06beee076dcc46"}},
 }
 
 
@@ -171,7 +173,7 @@ def cargar_escenario(escenario):
 def crear_pipeline(estimador, smote=True):
     """Todo lo aprendido de los datos se ajusta solo con el entrenamiento de cada pliegue."""
     pasos = [("preprocesamiento", GeoRiskPreprocessor(winsorize=False))]
-    if smote:
+    if smote and not isinstance(estimador, DummyClassifier):
         pasos.append(("smote", SMOTE(random_state=SEMILLA, k_neighbors=5)))
     pasos.append(("modelo", estimador))
     return Pipeline(pasos)
@@ -191,7 +193,8 @@ def prueba_t_corregida(dif, n_train, n_test, nivel=0.95):
     if varianza == 0:
         nan = float("nan")
         return {"t": nan, "p": nan, "ee": nan, "ic_inf": nan, "ic_sup": nan, "gl": j - 1}
-    ee = np.sqrt((1.0 / j + n_test / n_train) * varianza)
+    razon_media = np.mean(np.asarray(n_test, dtype=float) / np.asarray(n_train, dtype=float))
+    ee = np.sqrt((1.0 / j + razon_media) * varianza)
     t = dif.mean() / ee
     p = 2 * stats.t.sf(abs(t), df=j - 1)
     margen = stats.t.ppf(0.5 + nivel / 2, df=j - 1) * ee
@@ -204,9 +207,12 @@ def holm(p_valores):
     p = np.asarray(p_valores, dtype=float)
     orden = np.argsort(p)
     m = len(p)
-    ajustado = np.empty(m)
+    ajustado = np.full(m, np.nan)
     acumulado = 0.0
     for rango, i in enumerate(orden):
+        # Los pares sin p calculable conservan su posición en la familia planificada.
+        if not np.isfinite(p[i]):
+            continue
         acumulado = max(acumulado, min(1.0, (m - rango) * p[i]))
         ajustado[i] = acumulado
     return ajustado
@@ -246,7 +252,8 @@ def evaluar(X, y, n_splits=5, n_repeats=3, test_size=0.2, smote=True):
         X, y, test_size=test_size, random_state=SEMILLA, stratify=y)
     cv = RepeatedStratifiedKFold(n_splits=n_splits, n_repeats=n_repeats, random_state=SEMILLA)
     pliegues = list(cv.split(X_tr, y_tr))          # MISMOS índices para todos los modelos
-    n_train_pliegue, n_val_pliegue = len(pliegues[0][0]), len(pliegues[0][1])
+    n_entrenamiento = [len(t) for t, _ in pliegues]
+    n_validacion = [len(v) for _, v in pliegues]
 
     filas_folds, filas_test = [], []
     for clave, estimador in construir_modelos().items():
@@ -272,15 +279,12 @@ def evaluar(X, y, n_splits=5, n_repeats=3, test_size=0.2, smote=True):
     # Mejor modelo elegido SOLO con la validación cruzada (nunca con la prueba)
     medias = cv_folds.groupby("modelo", sort=False)[METRICA_PRINCIPAL].mean()
     mejor = medias.idxmax()
-    base = cv_folds.loc[cv_folds["modelo"] == mejor, METRICA_PRINCIPAL].to_numpy()
+    por_pliegue = cv_folds.pivot(index="pliegue", columns="modelo", values=METRICA_PRINCIPAL)
     filas_cmp = []
-    for nombre in medias.index:
-        if nombre == mejor:
-            continue
-        otro = cv_folds.loc[cv_folds["modelo"] == nombre, METRICA_PRINCIPAL].to_numpy()
-        dif = base - otro
-        r = prueba_t_corregida(dif, n_train=n_train_pliegue, n_test=n_val_pliegue)
-        filas_cmp.append({"mejor_modelo": mejor, "comparado_con": nombre,
+    for nombre_a, nombre_b in combinations(NOMBRES.values(), 2):
+        dif = (por_pliegue[nombre_a] - por_pliegue[nombre_b]).to_numpy()
+        r = prueba_t_corregida(dif, n_train=n_entrenamiento, n_test=n_validacion)
+        filas_cmp.append({"modelo_a": nombre_a, "modelo_b": nombre_b,
                           "diferencia_f1_macro": float(dif.mean()),
                           "ic95_inf": r["ic_inf"], "ic95_sup": r["ic_sup"],
                           "diferencia_estandarizada": float(dif.mean() / dif.std(ddof=1))
@@ -295,8 +299,8 @@ def evaluar(X, y, n_splits=5, n_repeats=3, test_size=0.2, smote=True):
         "separacion": "train_test_split estratificado 80/20, random_state=42",
         "validacion": f"RepeatedStratifiedKFold({n_splits}x{n_repeats}), random_state=42",
         "n_entrenamiento": int(len(X_tr)), "n_prueba": int(len(X_te)),
-        "n_entrenamiento_por_pliegue": int(n_train_pliegue),
-        "n_validacion_por_pliegue": int(n_val_pliegue),
+        "n_entrenamiento_por_pliegue": n_entrenamiento,
+        "n_validacion_por_pliegue": n_validacion,
         "sha256_indices_prueba": _sha_indices(X_te.index),
         "sha256_indices_pliegues": _sha_indices(np.concatenate([v for _, v in pliegues])),
     }
@@ -325,7 +329,7 @@ def versiones():
 
 # ---------------------------------------------------------------- salidas
 def carpeta_escenario(escenario):
-    return Path(SALIDA) / f"escenario_{escenario}"
+    return SALIDA / escenario
 
 
 def guardar_tablas(res, ficha, sensibilidad=None):
@@ -479,7 +483,7 @@ def main():
         cols = ["modelo", "f1_macro_media", "recall_media", "roc_auc_media", "mcc_media", "brier_media"]
         print(con["cv_resumen"][cols].round(4).to_string(index=False))
         print("Mejor por F1-macro (validación cruzada):", con["mejor"])
-        print(con["comparacion"][["comparado_con", "diferencia_f1_macro", "ic95_inf", "ic95_sup",
+        print(con["comparacion"][["modelo_a", "modelo_b", "diferencia_f1_macro", "ic95_inf", "ic95_sup",
                                   "p_valor", "p_holm_texto"]].round(4).to_string(index=False))
         if args.verificar:
             igual = verificar_reproducibilidad(X, y)
