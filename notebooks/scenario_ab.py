@@ -14,7 +14,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from IPython.display import display
 from sklearn.base import clone
 from sklearn.metrics import (
     accuracy_score,
@@ -184,6 +183,8 @@ def run_scenario_comparison(
     random_state: int,
 ) -> dict:
     """Generate B from the pinned snapshot, compare EDA and evaluate both models."""
+    from IPython.display import display
+
     root = Path(root)
     support = root / "notebooks" / "_support"
     generator_path = support / "Dataset_10000_Bolivia_Sintetico_B.py"
