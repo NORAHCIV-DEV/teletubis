@@ -8,7 +8,7 @@ Proyecto de la materia **Ingeniería de Software 2** en UNIFRANZ. Es un sistema 
 |---|---|---|---|
 | Clara Machicado | Por completar | Administradora | Coordinacion e integracion del proyecto |
 | Juan (apellido por completar) | `@NORAHCIV-DEV` | Colaborador | `feat/flujo-profesional-georisk`: Gini, pruebas y flujo Git |
-| Jadde Jhalenny Choque Chavez | `@JADDE2005` | Integrante 3 | `feat/analisis-sensibilidad`: EDA, Árbol de Decisión, Regresión Logística, sensibilidad y escenarios sintéticos (PR #4) |
+| Jadde Jhalenny Choque Chavez | `@JADDE2005` | Colaborador | `feat/analisis-sensibilidad`: EDA, Árbol de Decisión, Regresión Logística, sensibilidad y escenarios sintéticos (PR #4) |
 
 > Los nombres completos y usuarios pendientes deben ser completados por sus
 > propietarios. Cada integrante debe realizar commits y abrir su Pull Request desde

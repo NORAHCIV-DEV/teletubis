@@ -12,9 +12,11 @@ Escenario A se generó con `Dataset_10000_Bolivia_Sintetico.py` (SHA-256 del CSV
 | Precipitación 3d: media / mediana / máximo (mm) | 44,95 / 31,01 / 410,61 | 45,06 / 40,30 / 209,89 |
 | Precipitación 7d: media / mediana / máximo (mm) | 179,73 / 98,12 / 2.066,28 | 221,50 / 166,22 / 1.232,93 |
 
+En B, la lluvia 7d media fue 197,01 mm para clase 0 y 254,94 mm para clase 1; pendiente media 28,69° y 32,07°; humedad media 58,10 % y 62,34 %, respectivamente. En A, las medias correspondientes de clase 0/1 fueron lluvia 7d 155,43/210,88 mm, pendiente 28,73/32,45° y humedad 58,28/61,39 %.
+
 En A hubo 2.532 filas con 24h > 3d y 2.449 con 3d > 7d; pueden solaparse. En B se cumple `precipitacion_24h_mm <= precipitacion_3d_mm <= precipitacion_7d_mm` en todas las filas. Aunque ambos mantienen el esquema y las fórmulas de puntuación y etiqueta, cambia la construcción de lluvia y el generador usa secuencias aleatorias independientes; por ello las observaciones y etiquetas no están emparejadas. B modifica la distribución y la tasa de clase, así que diferencias de métricas entre escenarios no demostrarían por sí mismas una mejora causal.
 
-Las correlaciones descriptivas con la etiqueta también cambian entre A y B: lluvia 7d 0,1277 / 0,1554; pendiente 0,1245 / 0,1143; humedad 0,0791 / 0,1080. La tasa sintética por departamento varió de 43,51 % a 44,92 % en A y de 41,65 % a 43,18 % en B. Estas tasas describen el simulador, no territorios reales. El SHA-256 del dataset B reproducido fue `7cd2529e65571a0b6138639fe2f9bdf3a4101ee3353eb2a177e06d7fa8e28cc7`.
+Las correlaciones descriptivas con la etiqueta también cambian entre A y B: lluvia 7d 0,1277 / 0,1554; pendiente 0,1245 / 0,1143; humedad 0,0791 / 0,1080. La tasa sintética por departamento varió de 43,51 % a 44,92 % en A y de 41,65 % a 43,18 % en B. Estas tasas describen el simulador, no territorios reales. El notebook incluye histogramas de lluvia, matrices de correlación y tasas por departamento con escalas comparables. El SHA-256 del dataset B reproducido fue `7cd2529e65571a0b6138639fe2f9bdf3a4101ee3353eb2a177e06d7fa8e28cc7`.
 
 El EDA se ejecutó sobre los 10.000 registros antes de ajustar modelos. Las distribuciones de lluvia presentan asimetría y colas derechas; precipitación 7d tiene media 179,73 mm, mediana 98,12 mm y máximo 2.066,28 mm. Pendiente promedia 30,36° (mediana 30,17°), humedad 59,64 % (mediana 59,50 %) y elevación 2.761,38 m (mediana 2.744,14 m).
 

@@ -6,7 +6,8 @@
 - La partición 80/20 estratificada se hizo antes de ajustar imputación, escalado o codificación. Se excluyeron identificador, score e índice generadores del objetivo.
 - Las clases difieren descriptivamente más en precipitación 7d (medias 155,43 frente a 210,88 mm), pendiente (28,73° frente a 32,45°) y humedad (58,28 % frente a 61,39 %). Se observa amplio solapamiento.
 - Regresión Logística obtuvo la mayor ROC-AUC de test (0,6091); el Árbol obtuvo mayor recall (0,4292) y F1 (0,4541). Ambos tienen desempeño limitado y no existe selección de despliegue respaldada.
-- La sensibilidad a +1 desviación estándar indicó aumentos medios de probabilidad en ambos modelos al perturbar precipitación 7d, pendiente y humedad. Estas medidas son específicas al modelo y dataset sintético.
+- El escenario B corrigió la coherencia acumulada de lluvia, pero la comparación experimental produjo resultados mixtos entre métricas: no son datos pareados y no demuestran que una corrección física mejore causalmente el modelo.
+- La sensibilidad A/B a +1 desviación estándar se restringió a perturbaciones físicamente válidas. La magnitud y dirección de respuesta varían por variable, modelo y escenario; son locales al simulador.
 
 ## Recomendaciones
 

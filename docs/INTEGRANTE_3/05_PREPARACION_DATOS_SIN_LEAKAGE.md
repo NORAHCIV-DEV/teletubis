@@ -16,4 +16,4 @@ La validación cruzada estratificada de cinco folds se ejecuta en el conjunto tr
 
 ## Verificación
 
-La corrida guardada confirma dimensiones `(10000, 13)`, 0 nulos, 0 duplicados, 8.000 filas train, 2.000 test y las tres columnas excluidas enumeradas arriba. La misma partición y variables se utilizaron para los dos modelos.
+La corrida final aplicó el mismo protocolo separadamente a A y B: `test_size=0.20`, `stratify=y`, `random_state=42`, cinco folds estratificados sobre train y los mismos nueve predictores. En cada escenario se obtuvieron 8.000 filas train y 2.000 test. Los pipelines se clonaron y ajustaron dentro de cada fold. Los hashes SHA-256 de los datasets y de las listas ordenadas de IDs de train/test están registrados en la salida del notebook; no se consideran los registros A/B emparejados.
