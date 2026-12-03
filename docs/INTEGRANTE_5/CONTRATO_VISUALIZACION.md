@@ -36,9 +36,9 @@ La interfaz React compila y pasa lint salvo una advertencia preexistente en `Con
 
 ## Estado de publicación
 
-El PR #5 se integró en `develop` mediante el commit `0fd6a891da95c7b593ba7829001e83165ce7e56b`. El PR #6 sigue abierto como borrador hacia `develop`; la integración con el bundle está preparada en la rama y debe publicarse y comprobarse en GitHub Actions antes de fusionarlo. La cuenta que figura como autora en GitHub es `ejuanangel31-coder`; el historial publicado asocia esa cuenta con `ejuanangel31@gmail.com`.
+El PR #5 se integró en `develop` mediante el commit `0fd6a891da95c7b593ba7829001e83165ce7e56b`. El PR #6 se fusionó en `develop` mediante el commit `2655899298648fe9b76f37bd40716de6b6bc2913`, desde la rama `feat/visualizacion-resultados` en el SHA `cd37f1371bea7546815ff9c91dcef1dbccc3f6f9`. Después se ajustó el disparador de CI en `develop`, preservando la instalación `--only-binary=:all:`; el SHA actual al registrar esta nota es `cda520b9d394f87ea56c91453b4bbf4ba8ef3870`. La cuenta que figura como autora en GitHub es `ejuanangel31-coder`.
 
-El administrador `NORAHCIV-DEV` fue solicitado como revisor del PR #6. La integración conserva los commits del PR #5 como parte de `develop`; la contribución del Integrante 5 queda limitada a visualización, su endpoint, documentación y la conexión necesaria en la API.
+El administrador `NORAHCIV-DEV` fue solicitado como revisor del PR #6. La contribución del Integrante 5 queda limitada a visualización, el endpoint, documentación y la conexión necesaria en la API.
 
 ## Registro de verificación — 3 de diciembre de 2026
 
@@ -48,10 +48,10 @@ El administrador `NORAHCIV-DEV` fue solicitado como revisor del PR #6. La integr
 - `npm ci`, `npm run lint` y `npm run build` terminaron correctamente. Lint conserva el aviso de `Configuracion.jsx:73`; la compilación generó un bundle de 696,50 kB y mostró el aviso de tamaño de Vite.
 - En la rama integrada localmente, `python -m pytest -q` aprobó 40 pruebas. La prueba HTTP confirmó que `/info` y `/resultados` reportan el mismo `artifact_set_id`, partición, hash del dataset y métricas a la precisión pública de `/info`.
 - La prueba de navegación visual de la aplicación en Chromium sigue pendiente: en la ejecución anterior Playwright no encontró su binario y la descarga del navegador fue rechazada con HTTP 403. No se reporta una prueba visual de la interfaz como completada.
-- SonarCloud aprobó el SHA anterior `7ff1dbb06aa9b2802eac82724019a4d5d6a89d43`. En los dos commits de documentación posteriores, GitHub registró runs de `push` fallidos con cero jobs; no hubo salida de los jobs Python/frontend. La rama integrada local todavía necesita una ejecución válida de GitHub Actions.
+- SonarCloud aprobó el SHA anterior `7ff1dbb06aa9b2802eac82724019a4d5d6a89d43`. Tras la fusión de PR #6, el run #24 falló con cero jobs. El ajuste seguro del workflow generó el run #25, que también terminó con cero jobs; no hay resultados de los jobs Python/frontend en Actions para el SHA actual. Las pruebas locales sí pasaron.
 
 ## Cierre de integración y verificación pendiente
 
-La compatibilidad con el escenario B se probó contra el bundle real generado por los tests del PR #5. Falta publicar la resolución de conflictos en la rama `feat/visualizacion-resultados`, conseguir que GitHub Actions ejecute los dos jobs en el último SHA y, si pasan, fusionar el PR #6 en `develop`.
+La compatibilidad con el escenario B está conectada en `develop` y fue probada localmente con el bundle del contrato del PR #5. La contribución y el PR #6 ya están integrados. Sigue pendiente que GitHub Actions ejecute los jobs Python y frontend; los runs recientes no proporcionaron jobs ni mensajes de prueba para diagnosticar el fallo.
 
 Las pruebas HTTP necesitan `httpx`; `requirements-test.txt` incluye esa dependencia y CI instala el manifiesto de pruebas junto con `pytest`. El PR #5 también modifica estos archivos de CI/dependencias, por lo que deben conciliarse al actualizar `develop`.
