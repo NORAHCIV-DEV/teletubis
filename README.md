@@ -2,6 +2,16 @@
 
 Proyecto académico de la materia **Minería de Datos** en UNIFRANZ. Su objetivo es explorar patrones geoclimáticos y evaluar clasificadores sobre datos sintéticos de Bolivia. No es un sistema de alerta operativa ni una validación del riesgo real.
 
+## Entregables finales — Minería de Datos
+
+Documentación académica final del proyecto GeoRisk AI, desarrollado bajo la metodología CRISP-DM.
+
+| Entregable | Archivo |
+| --- | --- |
+| Documento final del proyecto | [Ver informe PDF](docs/ENTREGA_FINAL/GEORISK_AI_DOCUMENTO_FINAL.pdf) |
+| Presentación final editable | [Descargar PowerPoint](docs/ENTREGA_FINAL/GEORISK_AI_PRESENTACION_FINAL.pptx) |
+| Presentación final en PDF | [Ver presentación PDF](docs/ENTREGA_FINAL/GEORISK_AI_PRESENTACION_FINAL.pdf) |
+
 ## Equipo y trazabilidad
 
 | Integrante | Usuario GitHub | Rol | Rama / aporte |
