@@ -1,0 +1,57 @@
+{
+  "tipo": "Histórico geoespacial NO sintético. Los valores meteorológicos son de reanálisis/modelos, no mediciones de estaciones SENAMHI.",
+  "fecha_descarga_utc": "2026-12-04T22:25:45.651614Z",
+  "fecha_inicio": "2024-01-01",
+  "fecha_fin": "2025-12-31",
+  "filas": 10150,
+  "ubicaciones": [
+    "Achocalla",
+    "Apolo",
+    "Caranavi",
+    "Chulumani",
+    "Cochabamba",
+    "Coroico",
+    "El Alto",
+    "Irupana",
+    "La Paz",
+    "Mecapaca",
+    "Sorata",
+    "Sucre",
+    "Tarija",
+    "Villa Tunari"
+  ],
+  "fuentes_por_ubicacion": {
+    "Achocalla": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Apolo": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Caranavi": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Chulumani": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Cochabamba": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Coroico": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "El Alto": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Irupana": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "La Paz": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Mecapaca": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Sorata": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Sucre": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Tarija": "NASA POWER daily (PRECTOTCORR, RH2M)",
+    "Villa Tunari": "NASA POWER daily (PRECTOTCORR, RH2M)"
+  },
+  "errores": [],
+  "fuentes": {
+    "open_meteo_historical": "https://open-meteo.com/en/docs/historical-weather-api",
+    "nasa_power": "https://power.larc.nasa.gov/docs/services/api/temporal/daily/",
+    "elevation": "https://open-meteo.com/en/docs/elevation-api"
+  },
+  "derivaciones": {
+    "precipitacion_3d_mm": "suma móvil 3 días",
+    "precipitacion_7d_mm": "suma móvil 7 días",
+    "pendiente_grados": "gradiente DEM estimado por diferencias centrales"
+  },
+  "advertencias": [
+    "Sin etiquetas verificadas de deslizamientos; válido para K-Means descriptivo, no para evaluar predicción supervisada.",
+    "La humedad_pct es humedad RELATIVA del aire; no es humedad del suelo.",
+    "Pendiente calculada sobre DEM de escala aproximada, NO reemplaza levantamiento topográfico.",
+    "Ubicaciones son puntos indicativos, no estaciones meteorológicas SENAMHI.",
+    "No combinar modelos meteorológicos distintos sin controlar los efectos de fuente y resolución."
+  ]
+}
