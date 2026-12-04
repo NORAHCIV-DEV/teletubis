@@ -155,3 +155,14 @@ def test_http_rejects_mixed_segmentation_dataset(api_bundle):
     path.write_text(json.dumps(metadata), encoding="utf-8")
     with TestClient(create_app(api_bundle)) as client:
         assert client.get("/segmentacion").status_code == 503
+
+
+def test_lifespan_clears_artifacts_after_exception(api_bundle):
+    app = create_app(api_bundle)
+    with pytest.raises(RuntimeError, match="forced shutdown"):
+        with TestClient(app):
+            assert app.state.bundle is not None
+            assert app.state.segmenter is not None
+            raise RuntimeError("forced shutdown")
+    assert app.state.bundle is None
+    assert app.state.segmenter is None

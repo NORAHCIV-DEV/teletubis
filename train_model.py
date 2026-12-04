@@ -29,6 +29,14 @@ DATASET_FILES = {
     "A": "Dataset_10000_Bolivia_Sintetico.csv",
     "B": "Dataset_10000_Bolivia_Sintetico_B.csv",
 }
+ARTIFACT_FILES = (
+    "modelo_deslizamientos.joblib", "preprocesador_deslizamientos.joblib",
+    "scaler.joblib", "columnas_modelo.joblib",
+)
+REPORT_FILES = (
+    "reporte_calidad_datos.json", "metricas_evaluacion.json",
+    "particion_evaluacion.json", "manifiesto_entrenamiento.json",
+)
 RANDOM_STATE = 42
 TEST_SPLIT_ID = "stratified_group_kfold_5_seed_42_fold_0"
 DEFAULT_WINSORIZATION = False
@@ -191,12 +199,7 @@ def entrenar_y_guardar(dataset_path=None, output_dir=".", *, scenario: str) -> d
     quality_path = output_dir / "reporte_calidad_datos.json"
     quality_path.write_text(json.dumps(quality, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    artifact_hashes = {
-        name: _sha256(output_dir / name) for name in [
-            "modelo_deslizamientos.joblib", "preprocesador_deslizamientos.joblib",
-            "scaler.joblib", "columnas_modelo.joblib",
-        ]
-    }
+    artifact_hashes = {name: _sha256(output_dir / name) for name in ARTIFACT_FILES}
     dataset_sha256 = _sha256(dataset_path)
     dataset_logical_sha = logical_csv_sha256(dataset_path)
     run_identity = {
@@ -272,11 +275,43 @@ def entrenar_y_guardar(dataset_path=None, output_dir=".", *, scenario: str) -> d
     return metrics
 
 
-if __name__ == "__main__":
+def _cli_paths(root: Path, scenario: str, dataset_arg: Path | None, *, use_artifacts_dir: bool):
+    """Confina la CLI al proyecto sin restringir la API Python de confianza."""
+    dataset = root / DATASET_FILES[scenario]
+    if dataset_arg is not None:
+        dataset = dataset_arg if dataset_arg.is_absolute() else root / dataset_arg
+    dataset = dataset.resolve()
+    if not dataset.is_relative_to(root) or dataset.suffix.lower() != ".csv":
+        raise ValueError("--dataset debe ser un CSV dentro del directorio del proyecto.")
+    if scenario == "B":
+        manifest = dataset.parent / "manifest_scenario_b.json"
+        if not manifest.resolve().is_relative_to(root):
+            raise ValueError("El manifiesto del escenario B debe estar dentro del proyecto.")
+
+    # Nunca se concatena un nombre de destino proporcionado por la CLI.
+    output = root / "artifacts" if use_artifacts_dir else root
+    if output.is_symlink() or any(
+        (output / name).is_symlink() for name in (*ARTIFACT_FILES, *REPORT_FILES)
+    ):
+        raise ValueError("No se permiten enlaces simbólicos como destinos del entrenamiento.")
+    return dataset, output
+
+
+def main():
     parser = argparse.ArgumentParser(description="Entrena Random Forest para un escenario explícito.")
     parser.add_argument("--scenario", choices=["A", "B"], required=True)
     parser.add_argument("--dataset", type=Path)
-    parser.add_argument("--output-dir", type=Path, default=Path("."))
+    parser.add_argument("--output-dir", choices=(".", "artifacts"), default=".")
     args = parser.parse_args()
-    dataset = args.dataset or Path(__file__).resolve().parent / DATASET_FILES[args.scenario]
-    entrenar_y_guardar(dataset, args.output_dir, scenario=args.scenario)
+    try:
+        dataset, output = _cli_paths(
+            Path(__file__).resolve().parent, args.scenario, args.dataset,
+            use_artifacts_dir=args.output_dir == "artifacts",
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+    entrenar_y_guardar(dataset, output, scenario=args.scenario)
+
+
+if __name__ == "__main__":
+    main()

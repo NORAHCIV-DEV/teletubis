@@ -8,6 +8,8 @@ on:
       - compose.yaml
       - frontend/Dockerfile
       - deployment.py
+      - app.py
+      - train_model.py
       - .github/workflows/demo-smoke.yml
       - tests/e2e_demo.py
       - tests/browser_demo.py
