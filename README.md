@@ -9,7 +9,7 @@ Proyecto académico de la materia **Minería de Datos** en UNIFRANZ. Su objetivo
 | Integrante 1 (nombre por confirmar) | `@NORAHCIV-DEV` | Administrador | [PR #2](https://github.com/NORAHCIV-DEV/teletubis/pull/2) integrado; la implementación experimental original en `feat/optimizacion-random-forest` no está publicada |
 | Integrante 2 (nombre por confirmar) | `@foxliyon26-alt` | Colaborador | `fix/preprocesamiento-datos`: calidad, escenario B y preprocesamiento ([PR #5](https://github.com/NORAHCIV-DEV/teletubis/pull/5) integrado) |
 | Jadde Jhalenny Choque Chavez | `@JADDE2005` | Colaborador | `feat/analisis-sensibilidad`: EDA y sensibilidad A/B ([PR #4](https://github.com/NORAHCIV-DEV/teletubis/pull/4) integrado) |
-| Clareth Machicado Huanca | `@clarethmachicadohuanca73-collab` | Colaborador | `feat/comparacion-algoritmos`: evaluación supervisada y K-Means ([PR #7](https://github.com/NORAHCIV-DEV/teletubis/pull/7)) |
+| Clareth Machicado Huanca | `@clarethmachicadohuanca73-collab` | Colaborador | `feat/comparacion-algoritmos`: evaluación supervisada y K-Means ([PR #7](https://github.com/NORAHCIV-DEV/teletubis/pull/7) integrado) |
 | Integrante 5 (nombre por confirmar) | `@ejuanangel31-coder` | Colaborador | `feat/visualizacion-resultados`: resultados y Data Storytelling ([PR #6](https://github.com/NORAHCIV-DEV/teletubis/pull/6) integrado) |
 
 > Los nombres completos y usuarios pendientes deben ser completados por sus
@@ -19,6 +19,17 @@ Proyecto académico de la materia **Minería de Datos** en UNIFRANZ. Su objetivo
 El equipo usa `main` para entregas estables, `develop` para integracion y ramas
 `feat/*` o `fix/*` para cada aporte. Consulta [CONTRIBUTING.md](CONTRIBUTING.md)
 para el flujo completo, validaciones y versionamiento SemVer.
+
+## Mapa CRISP-DM: fase → archivo
+
+| Fase | Dónde revisarla | Qué muestra |
+|---|---|---|
+| Comprensión del negocio | [Notebook CRISP-DM](Alerta_Deslizamientos_CRISP_DM.ipynb) | Problema de deslizamientos, alcance académico y objetivo de la demostración. |
+| Comprensión de los datos | [Ficha de datos](docs/CIERRE_PROFESIONAL/DATASHEET.md), [generador A](Dataset_10000_Bolivia_Sintetico.py) y [generador B](Dataset_10000_Bolivia_Sintetico_B.py) | Origen, variables y diferencias entre el escenario histórico A y el corregido B. |
+| Preparación de los datos | [Preprocesamiento](preprocesamiento_datos.py) y [notebook de sensibilidad](notebooks/Analisis_Sensibilidad_GeoRisk_AI.ipynb) | Validación de lluvia, tratamiento de variables y análisis exploratorio de los escenarios. |
+| Modelado | [Random Forest](train_model.py), [K-Means](train_kmeans.py) y [notebook K-Means](notebooks/H4_Entrega_KMeans_GeoRisk_AI.ipynb) | Clasificación académica y segmentación descriptiva en cuatro perfiles geoclimáticos. |
+| Evaluación | [Notebook comparativo A/B](notebooks/Evaluacion_Comparativa_AB.ipynb) y [ficha del modelo](docs/CIERRE_PROFESIONAL/MODEL_CARD.md) | Métricas, limitaciones y separación entre el experimento y el modelo servido. |
+| Despliegue | [Manual de demostración](docs/CIERRE_PROFESIONAL/MANUAL.md), [API](deployment.py) y [Docker Compose](compose.yaml) | Arranque local, consulta en la interfaz y comprobaciones de disponibilidad. |
 
 ## Qué hace el sistema
 
