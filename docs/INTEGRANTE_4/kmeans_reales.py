@@ -1,8 +1,12 @@
+from pathlib import Path
+
 import pandas as pd, numpy as np
 from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
-d=pd.read_csv('/mnt/user-data/uploads/datos_reales/georisk_bolivia_2024_2025_reanalisis.csv',encoding='utf-8-sig')
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DATASET = REPO_ROOT / 'datos_reales' / 'georisk_bolivia_2024_2025_reanalisis.csv'
+d = pd.read_csv(DATASET, encoding='utf-8-sig')
 X=['precipitacion_24h_mm','precipitacion_3d_mm','precipitacion_7d_mm','pendiente_grados','elevacion_m','humedad_pct']
 Z=StandardScaler().fit_transform(d[X])
 for k in range(2,7):
