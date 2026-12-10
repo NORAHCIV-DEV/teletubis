@@ -1,8 +1,12 @@
+from pathlib import Path
+
 import pandas as pd, matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
-d=pd.read_csv('/mnt/user-data/uploads/datos_reales/georisk_bolivia_2024_2025_reanalisis.csv',encoding='utf-8-sig')
+REPO_ROOT = Path(__file__).resolve().parent
+DATASET = REPO_ROOT / 'datos_reales' / 'georisk_bolivia_2024_2025_reanalisis.csv'
+d = pd.read_csv(DATASET, encoding='utf-8-sig')
 X=['precipitacion_24h_mm','precipitacion_3d_mm','precipitacion_7d_mm','pendiente_grados','elevacion_m','humedad_pct']
 d['c']=KMeans(4,n_init=10,random_state=42).fit_predict(StandardScaler().fit_transform(d[X]))
 g=d.groupby('c')[X].mean(); n=d.c.value_counts()

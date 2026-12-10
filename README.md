@@ -4,7 +4,7 @@ Proyecto académico de la materia **Minería de Datos** en UNIFRANZ. Su objetivo
 
 ## Entregables finales — Minería de Datos
 
-Documentación académica final del proyecto GeoRisk AI, desarrollado bajo la metodología CRISP-DM.
+Documentación académica final del proyecto GeoRisk AI, desarrollado bajo la metodología CRISP-DM. La [guía de entrega y reproducción](docs/ENTREGA_FINAL/README.md) conecta los capítulos del informe con los notebooks y las fuentes de cada resultado.
 
 | Entregable | Archivo |
 | --- | --- |
@@ -62,7 +62,7 @@ Los cuatro perfiles tienen nombres basados en su rasgo dominante: **Saturación 
 ```bash
 git clone https://github.com/NORAHCIV-DEV/teletubis.git
 cd teletubis
-git switch develop
+git switch main
 python -m pip install -r requirements.txt
 python Dataset_10000_Bolivia_Sintetico_B.py
 python preprocesamiento_datos.py --scenario B
