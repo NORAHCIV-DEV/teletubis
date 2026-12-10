@@ -46,7 +46,7 @@ nbformat.write(notebook, target)
 PY
 ```
 
-La regeneración escribe CSV, figuras, manifiestos y el notebook ejecutado en `resultados_evaluacion/actual/`. Usa los manifiestos para identificar versiones y particiones. Consulta la [evidencia versionada](../../resultados_evaluacion/LEEME.md) para contrastar los experimentos anteriores. Los notebooks históricos deben ejecutarse en una copia de trabajo separada si se quieren conservar sus salidas originales.
+La regeneración escribe CSV, figuras, manifiestos y el notebook ejecutado en `resultados_evaluacion/actual/`. Usa los manifiestos para identificar versiones y particiones. Consulta la [evidencia versionada](../../resultados_evaluacion/LEEME.md) para contrastar los experimentos anteriores. Los notebooks históricos deben ejecutarse en una copia de trabajo separada si se quieren conservar sus salidas originales. El notebook CRISP-DM de la raíz espera artefactos serializados de su corrida original (por ejemplo, `modelo_deslizamientos.joblib`, `scaler.joblib` y `columnas_modelo.joblib`); un clon limpio no los trae. Consulta sus salidas guardadas como evidencia histórica y usa el flujo A/B anterior para una regeneración con el código actual.
 
 ### Regenerar la figura del reanálisis geoclimático
 
